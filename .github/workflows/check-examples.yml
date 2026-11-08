@@ -4,7 +4,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
-      BN_VERSION: v0.6.10
+      BN_VERSION: v0.6.14
     steps:
       - uses: actions/checkout@v4
       - name: Fetch bni and the standard library

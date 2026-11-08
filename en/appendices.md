@@ -1,6 +1,6 @@
 # Appendices
 
-[← Previous: Debugging and Profiling](16_debugging_and_profiling.md) · [Contents](toc.md)
+[← Previous: Architecture](17_architecture.md) · [Contents](toc.md)
 
 The appendices are reference material, lettered A to N. Appendices B, C, and D are short and live on this page; every other appendix has a page of its own. Links to the normative files of the Basic Next repository are pinned to the `v0.6.10` tag, except the contracts that arrived with 0.6.11.
 

@@ -2,7 +2,7 @@
 
 Official website: [http://basicnext.org](http://basicnext.org)
 
-This edition teaches the 0.6 line of Basic Next and is checked against the 0.6.11 toolchain.
+This edition teaches the 0.6 line of Basic Next and is checked against the 0.6.14 toolchain.
 
 ## [Preface](00_preface.md)
 - The Problem the Language Addresses
@@ -158,6 +158,16 @@ This edition teaches the 0.6 line of Basic Next and is checked against the 0.6.1
 - Inspecting Reference Counts (ARC)
 - Execution Tracing and Profiling (`bni run`)
 - Best Practices for Debugging
+
+### 17. [Architecture](17_architecture.md)
+- Following One Program
+- The Pipeline
+- The Programs
+- The Crates
+- One Implementation, Two Backends
+- Security Characteristics
+- Architectural Characteristics
+- Implementation Trade-offs
 
 ## [Appendices](appendices.md)
 - Appendix A: [Keywords](21_keywords.md)
