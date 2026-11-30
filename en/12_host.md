@@ -266,6 +266,31 @@ The program prints `Basic Next`. The dot is part of the key
 `project.name`. Keys are case-sensitive. If the key is absent,
 `Get` returns an error with code `Config.NOT_FOUND`.
 
+Use `Set` to store a string in the registry. Export `BN_HOST_CONFIG`
+with the explicit path, and add this table to that configuration file.
+The host's filesystem policy must permit the write.
+
+```toml
+[host.registry]
+write = true
+```
+
+```basic
+IMPORT HOST.Config AS Config
+
+FUNCTION Start() AS VOID
+    LET result AS VOID OR Error = Config.Set("project.name", "Basic Next")
+    IF result IS Error THEN
+        PRINT result.Message
+        RETURN
+    END IF
+    PRINT "Saved project name."
+END FUNCTION
+```
+
+A successful `Set` preserves other entries and comments in the file.
+Another process can read the committed value with `Get`.
+
 ### Interpreter and Compiler Support
 
 Every example in this chapter runs under `bni run`. `bnc` compiles the `Args`, `Clock`, `NumProcs`, `Console`, `Exec`, and `Env` examples, and `R.Random()` natively when `R.Seed` is called in the same function. When `bnc` refuses an operation, it says so with `TARGET_UNSUPPORTED_HOST`; run the program with `bni` instead.
