@@ -276,8 +276,9 @@ request outside the policy returns `Web.EGRESS_DENIED`. `Request` uses no
 lists, follows at most 10 redirects, and gives the whole request 120000
 milliseconds.
 
-Whatever the policy, the client refuses loopback addresses such as
-`127.0.0.1` and private-network addresses such as `192.168.1.10`.
+When `cidrs` is configured, only addresses within those CIDR blocks
+are contacted; without an egress policy, `Client.Request` connects to
+any resolved destination.
 
 ## HTTPS Clients and Trusted Certificates
 
