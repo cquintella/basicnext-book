@@ -235,6 +235,37 @@ Both calls return an alternative, because reading the environment is a host capa
 
 `Get` returns an `Error` with `Code = Env.NOT_SET` if the variable does not exist. If the variable name is empty, contains `=`, or contains NUL bytes, `Env.INVALID_NAME` is returned. If the environment variable contains invalid UTF-8 bytes, `Env.INVALID_UTF8` is returned. If restricted by policy (`host.env.mode = "deny"` in `bnconfig.toml`), `Env.POLICY_DENIED` is returned.
 
+### `HOST.Config`
+
+A configuration registry stores named values that an operator can provide
+when a program starts. Basic Next reads strings from the `[registry]`
+table of the selected HOST configuration file.
+
+Put the following in `bnconfig.toml` in the working directory, or export
+`BN_HOST_CONFIG` with the path to that file.
+
+```toml
+[registry]
+"project.name" = "Basic Next"
+```
+
+```basic
+IMPORT HOST.Config AS Config
+
+FUNCTION Start() AS VOID
+    LET name AS STRING OR Error = Config.Get("project.name")
+    IF name IS Error THEN
+        PRINT name.Message
+        RETURN
+    END IF
+    PRINT name
+END FUNCTION
+```
+
+The program prints `Basic Next`. The dot is part of the key
+`project.name`. Keys are case-sensitive. If the key is absent,
+`Get` returns an error with code `Config.NOT_FOUND`.
+
 ### Interpreter and Compiler Support
 
 Every example in this chapter runs under `bni run`. `bnc` compiles the `Args`, `Clock`, `NumProcs`, `Console`, `Exec`, and `Env` examples, and `R.Random()` natively when `R.Seed` is called in the same function. When `bnc` refuses an operation, it says so with `TARGET_UNSUPPORTED_HOST`; run the program with `bni` instead.
