@@ -26,6 +26,7 @@ Most operations can fail, so they return `T OR Error`. The examples below test `
 | `HOST.FileSystem` | `IMPORT HOST.FileSystem AS FS` | reading and writing files ([chapter 13](13_files.md)) |
 | `HOST.Exec` | `IMPORT HOST.Exec AS Exec` | running another program |
 | `HOST.Env` | `IMPORT HOST.Env AS Env` | reading environment variables |
+| `HOST.Config` | `IMPORT HOST.Config AS Config` | reading and updating the string registry in the HOST configuration |
 | `HOST.Net` | `IMPORT HOST.Net AS Net` | addresses, name resolution, TCP, UDP, ping ([chapter 14](14_networking.md)) |
 
 The normative contracts are in the language specification: [`host.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/host.md), [`console.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/console.md), [`host-exec.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/host-exec.md), and [`host-net.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/host-net.md), and [`host-env.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/host-env.md).
@@ -241,8 +242,9 @@ A configuration registry stores named values that an operator can provide
 when a program starts. Basic Next reads strings from the `[registry]`
 table of the selected HOST configuration file.
 
-Put the following in `bnconfig.toml` in the working directory, or export
-`BN_HOST_CONFIG` with the path to that file.
+Put the following in `bnconfig.toml` in the working directory. To select a
+different file, export `BN_HOST_CONFIG` with its path before running the
+program.
 
 ```toml
 [registry]
@@ -263,8 +265,8 @@ END FUNCTION
 ```
 
 The program prints `Basic Next`. The dot is part of the key
-`project.name`. Keys are case-sensitive. If the key is absent,
-`Get` returns an error with code `Config.NOT_FOUND`.
+`project.name`, so the TOML key is quoted. Keys are case-sensitive and
+values are strings, including the empty string.
 
 Use `Set` to store a string in the registry. Export `BN_HOST_CONFIG`
 with the explicit path, and add this table to that configuration file.
@@ -279,7 +281,7 @@ write = true
 IMPORT HOST.Config AS Config
 
 FUNCTION Start() AS VOID
-    LET result AS VOID OR Error = Config.Set("project.name", "Basic Next")
+    LET result AS VOID OR Error = Config.Set("project.name", "Basic Next CLI")
     IF result IS Error THEN
         PRINT result.Message
         RETURN
@@ -288,12 +290,26 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-A successful `Set` preserves other entries and comments in the file.
-Another process can read the committed value with `Get`.
+A successful `Set` preserves the HOST settings, comments, and updates to
+other keys, even when processes write at the same time. Running the first
+example again with the same file prints `Basic Next CLI`. If the selected
+path is a symbolic link, `Set` updates its resolved target when the
+filesystem policy allows the write. The link stays in place.
+
+| Error code | When it is returned |
+| --- | --- |
+| `Config.INVALID_KEY` | `Get` or `Set` receives an empty key. |
+| `Config.NOT_FOUND` | `Get` looks up a key that is absent. |
+| `Config.POLICY_DENIED` | `Set` lacks explicit file selection, write authorization, or filesystem permission. |
+| `Config.IO_ERROR` | An I/O failure prevents the read or write. |
 
 ### Interpreter and Compiler Support
 
-Every example in this chapter runs under `bni run`. `bnc` compiles the `Args`, `Clock`, `NumProcs`, `Console`, `Exec`, and `Env` examples, and `R.Random()` natively when `R.Seed` is called in the same function. When `bnc` refuses an operation, it says so with `TARGET_UNSUPPORTED_HOST`; run the program with `bni` instead.
+Every example in this chapter runs under `bni run`. `bnc` compiles the
+`Args`, `Clock`, `NumProcs`, `Console`, `Exec`, `Env`, and `Config`
+examples. It compiles `R.Random()` when `R.Seed` is called in the same
+function. Use `bni` if `bnc` reports `TARGET_UNSUPPORTED_HOST` for
+an operation.
 
 ## Diagnostics Introduced in This Chapter
 
@@ -302,10 +318,11 @@ Every example in this chapter runs under `bni run`. `bnc` compiles the `Args`, `
 | `HOST_CAPABILITY_UNAVAILABLE` | The host refuses a capability, or an operation needs a terminal and standard output is not one. |
 | `INDEX_OUT_OF_BOUNDS` | `PrintAt` writes outside the window. |
 | `TARGET_UNSUPPORTED_HOST` | `bnc` cannot compile a host operation for the target. |
+| `CONFIG_INVALID` | The selected HOST configuration cannot be read or contains invalid TOML or registry values. Execution stops before `Start`. |
 
 ## Summary
 
-`HOST` is the only path from a Basic Next program to the operating system, and each of its capabilities appears in the program's imports, apart from `Args`, `NumProcs`, and the optional `Console`. A reader can therefore tell from the first lines of a file what it may do to the system it runs on. Host operations that can fail return `T OR Error`, and the program tests `IS Error` before using the value. The capabilities of this chapter supply the command line (`HOST.Args`), the time (`HOST.Clock`), the processor count (`HOST.NumProcs`), screen control (`HOST.Console`), reproducible pseudorandom numbers (`HOST.Random`), other programs (`HOST.Exec`), and the environment (`HOST.Env`).
+`HOST` is the only path from a Basic Next program to the operating system, and each of its capabilities appears in the program's imports, apart from `Args`, `NumProcs`, and the optional `Console`. A reader can therefore tell from the first lines of a file what it may do to the system it runs on. Host operations that can fail return `T OR Error`, and the program tests `IS Error` before using the value. The capabilities of this chapter supply the command line (`HOST.Args`), the time (`HOST.Clock`), the processor count (`HOST.NumProcs`), screen control (`HOST.Console`), reproducible pseudorandom numbers (`HOST.Random`), other programs (`HOST.Exec`), the environment (`HOST.Env`), and the configuration registry (`HOST.Config`).
 
 The next chapter covers the capability most programs need sooner or later: files.
 

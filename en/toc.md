@@ -125,6 +125,7 @@ This edition teaches the 0.6 line of Basic Next and is checked against the 0.6.1
 ### 12. [The HOST](12_host.md)
 - Programs, Processes, and the Operating System
 - Capabilities
+- The `HOST.Config` registry
 
 ### 13. [Files](13_files.md)
 - Files, Paths, and Streams
