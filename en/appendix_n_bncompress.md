@@ -142,7 +142,7 @@ TRUE
 
 An archive names files, and those names come from whoever made the archive. `ExtractAll` refuses an entry whose name would leave the destination folder (`../../etc/passwd`), the attack known as *Zip Slip*, with `Compress.ZIP_SLIP`.
 
-Every file `BNCompress` reads or writes passes through the same execution policy as `HOST.FileSystem` ([Chapter 13](13_files.md)): under `--sandbox`, `--read-root`, `--write-root` or `BN_FS_POLICY=deny`, a path the policy does not allow is an `Error` with `Code` `Compress.POLICY_DENIED`, and nothing is read or written. A compressed archive is not a way around the sandbox.
+Every file `BNCompress` reads or writes passes through the same execution policy as `HOST.FileSystem` ([Chapter 13](13_files.md)). If the sandbox or the `host.filesystem.mode` setting denies access to a path, the library returns an `Error` with `Code` `Compress.POLICY_DENIED` before reading or writing the file.
 
 A symbolic link is a file that points to another path, and a link left inside a writable folder could send a write somewhere else. Under a root, `BNCompress` opens files the way `FS.Open` does: a path that reaches a link — the file itself, a link to a file that does not exist yet, or a linked folder on the way — is `Compress.POLICY_DENIED`, and nothing is written through it. An archive also records a Unix mode for each entry, and `BNCompress` never applies it: an extracted file gets the same permissions as a file the program creates with `FS.Open`, so an archive cannot install a program that runs with its owner's privileges.
 

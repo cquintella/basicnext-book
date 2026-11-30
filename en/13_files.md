@@ -311,14 +311,14 @@ Paths are compared by component, not by text: `/data2/file` is not below `/data`
 
 ### Narrowing at Run Time
 
-`bnc` records the sandbox in the compiled program as a ceiling: the most authority that program will ever have. Whoever runs it can narrow that authority further with environment variables, but never widen it:
+`bnc` records the sandbox in the compiled program as a ceiling on its authority. The operator can narrow the program's access further by placing a policy in `bnconfig.toml` in the working directory.
 
-```text
-BN_FS_POLICY=deny ./app          # no file access through HOST.FileSystem
-BN_FS_POLICY=read-only ./app     # reads allowed, writes denied
+```toml
+[host.filesystem]
+mode = "read-only"
 ```
 
-| Program | `BN_FS_POLICY` | Result |
+| Program | `host.filesystem.mode` | Result |
 | --- | --- | --- |
 | unrestricted | not set | ordinary operating-system permissions |
 | unrestricted | `deny` | no file access |
@@ -326,19 +326,19 @@ BN_FS_POLICY=read-only ./app     # reads allowed, writes denied
 | sandboxed | not set | only the declared roots |
 | sandboxed | `deny` | no file access |
 
-The same variables apply to `bni run`. A value the runtime does not recognise, such as `BN_FS_POLICY=bogus`, stops the program before `Start` with `CONFIG_INVALID` and exit status 2; a policy is never silently replaced by a default. Closing an already open file stays possible after a policy is narrowed, so a denied operation never prevents cleanup.
+The same file applies to `bni run`. To use another file, export `BN_HOST_CONFIG` with its path before running the program. A malformed file or a mode the runtime does not recognise stops the program before `Start` with `CONFIG_INVALID` and exit status 2. Closing an already open file stays possible after a policy is narrowed, so a denied operation never prevents cleanup.
 
 ## Diagnostics Introduced in This Chapter
 
 | Diagnostic | Raised when |
 | --- | --- |
-| `CONFIG_INVALID` | `BN_FS_POLICY` or another policy variable holds a value the runtime does not recognise. |
+| `CONFIG_INVALID` | The HOST configuration cannot be read or contains an invalid policy. |
 
 File operations report failures as `Error` values, not diagnostics; their codes (`FS.NOT_FOUND`, `FS.POLICY_DENIED`, and the others) are listed in [`host.md`](https://github.com/cquintella/BasicNext/blob/v0.6.12/language/0.6/host.md).
 
 ## Summary
 
-Files are opened with `FS.Open`, which returns `FS.File OR Error`, and every file that is opened must be closed, because `Close` is where a failed write is finally reported. A file is used either for text, read and written in lines of UTF-8, or for bytes, moved through a `POINTER TO BYTE[]` region, but never for both; `ReadLine` returns `STRING OR EOF OR Error`, so the end of a file and a genuine failure are handled separately. Directories are created with `CreateDirectory` and removed with `RemoveDirectory`, a private file is created with `OpenNew`, and `Copy` and `Move` work on whole files; none of them follows a symbolic link, none of them changes an existing entry, and what they create is readable only by its owner on Unix. By default a program has the file permissions of the process that runs it. The `--sandbox` option, with `--read-root` and `--write-root`, confines `HOST.FileSystem` to declared directories, and the environment variable `BN_FS_POLICY` can narrow that authority further when the program runs, but never widen it.
+Files are opened with `FS.Open`, which returns `FS.File OR Error`, and every file that is opened must be closed, because `Close` is where a failed write is finally reported. A file is used either for text, read and written in lines of UTF-8, or for bytes, moved through a `POINTER TO BYTE[]` region, but never for both; `ReadLine` returns `STRING OR EOF OR Error`, so the end of a file and a genuine failure are handled separately. Directories are created with `CreateDirectory` and removed with `RemoveDirectory`, a private file is created with `OpenNew`, and `Copy` and `Move` work on whole files; none of them follows a symbolic link, none of them changes an existing entry, and what they create is readable only by its owner on Unix. By default a program has the file permissions of the process that runs it. The `--sandbox` option, with `--read-root` and `--write-root`, confines `HOST.FileSystem` to declared directories. The `host.filesystem.mode` setting in `bnconfig.toml` can narrow that authority further.
 
 The next chapter moves from the local file system to other machines.
 
