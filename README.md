@@ -1,6 +1,6 @@
 # Basic Next Book
 
-This edition of the tutorial teaches Basic Next **0.6.14**. Every complete example in the book is checked against the `bni` 0.6.14 release binary by `scripts/check-examples.sh`, a shell script that needs only `bash`, `awk`, and `bni`:
+This edition of the tutorial teaches Basic Next **0.7.0**. Every complete example in the book is checked against the `bni` 0.7.0 release binary by `scripts/check-examples.sh`, a shell script that needs only `bash`, `awk`, and `bni`:
 
 ```sh
 BNI=/path/to/bni BN_STDLIB=/path/to/BasicNext/modules/bn scripts/check-examples.sh
