@@ -2,7 +2,7 @@
 
 Official website: [http://basicnext.org](http://basicnext.org)
 
-This edition teaches the 0.6 line of Basic Next and is checked against the 0.6.14 toolchain.
+This edition teaches the 0.7 line of Basic Next and is checked against the 0.7.0 toolchain.
 
 ## [Preface](00_preface.md)
 - The Problem the Language Addresses
@@ -169,6 +169,14 @@ This edition teaches the 0.6 line of Basic Next and is checked against the 0.6.1
 - Security Characteristics
 - Architectural Characteristics
 - Implementation Trade-offs
+
+### 18. [Native Libraries](18_native_libraries.md)
+- The Native Boundary
+- Bodyless Native Declarations
+- Opaque Handles with `HOST.NativeHandle`
+- The Binding Descriptor
+- Static Linking and Dynamic Loading
+- Native Library Roots and Refusals
 
 ## [Appendices](appendices.md)
 - Appendix A: [Keywords](21_keywords.md)

@@ -1,6 +1,6 @@
 # Appendices
 
-[← Previous: Architecture](17_architecture.md) · [Contents](toc.md)
+[← Previous: Native Libraries](18_native_libraries.md) · [Contents](toc.md)
 
 The appendices are reference material, lettered A to N. Appendices B, C, and D are short and live on this page; every other appendix has a page of its own. Links to the normative files of the Basic Next repository are pinned to the `v0.6.10` tag, except the contracts that arrived with 0.6.11.
 
@@ -54,6 +54,7 @@ A diagnostic either rejects the source before it runs, or stops a running progra
 | `INVALID_RELEASE_TARGET` | `RELEASE` names an element, a field, or a static field. | [Chapter 10](10_memory.md) |
 | `AWAIT_TIMEOUT` | An `AWAIT` timeout literal is outside 1 through 60,000 milliseconds. | [Chapter 15](15_concurrency.md) |
 | `TARGET_UNSUPPORTED_HOST` | `bnc` cannot compile a host operation for the target. | [Chapter 12](12_host.md) |
+| `INVALID_NATIVE_DECLARATION` | A bodyless declaration or `HOST.NativeHandle` class breaks the native library rules. | [Chapter 18](18_native_libraries.md) |
 
 ### Reported while the program runs
 
@@ -72,7 +73,8 @@ A diagnostic either rejects the source before it runs, or stops a running progra
 | `POINTER_LENGTH_MISMATCH` | An opaque pointer is restored to a fixed length that differs. | [Chapter 10](10_memory.md) |
 | `INVALID_DATE`, `INVALID_TIME`, `INVALID_TIMEZONE`, `PARSE_ERROR` | Temporal text does not match its standard form. | [Chapter 11](11_standard_library.md) |
 | `HOST_CAPABILITY_UNAVAILABLE` | The host refuses a capability, or an operation needs a terminal it does not have. | [Chapter 12](12_host.md) |
-| `CONFIG_INVALID` | A policy environment variable holds a value the runtime does not recognise. | [Chapter 13](13_files.md) |
+| `CONFIG_INVALID` | The HOST configuration or a policy setting holds a value the runtime rejects before `Start`. | [Chapter 12](12_host.md), [Chapter 18](18_native_libraries.md) |
+| `LIBRARY_LOAD_REFUSED` | A required native provider shared object fails authorization, ABI, interface-hash, or symbol verification before `Start`. | [Chapter 18](18_native_libraries.md) |
 
 Failures of library and host operations — a missing file, a refused connection, a timeout — are not diagnostics: they are `Error` values the program handles ([chapter 7](07_alternatives_and_errors.md#errors)).
 

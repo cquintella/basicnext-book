@@ -128,7 +128,8 @@ The toolchain is written in Rust and split into *crates*, Rust's units of compil
 | `bn_runtime`, `bn_runtime_instrumentation` | Execution limits and boundaries; tracing, profiling and debugger support. |
 | `bn_llvm` | The LLVM text backend. |
 | `bn_compile_driver` | Runs the compilation: finds `clang` and the runtime library, links the executable. |
-| `bn_rt` | The native runtime: the C-ABI functions a compiled program calls (strings, reference counts, files, the execution policy). |
+| `bn_rt` | The native runtime: the C-ABI functions a compiled program calls (strings, reference counts, files, the execution policy, dynamic provider startup). |
+| `bn_abi`, `bn_native_loader` | The C ABI header and host table shared with native providers, and the verified shared-object loader used by `bni` and `bn_rt` ([chapter 18](18_native_libraries.md)). |
 | `bn_core_*`, `bn_host_exec`, `bn_host_env` | *Cores*: one implementation of a capability or library, used by both backends. |
 | `bn_os_process` | The operating-system side of `HOST.Exec`: process groups, job objects, signals. |
 | `bn_host_fs`, `bn_host_net`, `bn_lib_*` | *Providers*: how the interpreter reaches a capability or library. |
@@ -210,4 +211,4 @@ A Basic Next program goes through one front end into a validated intermediate re
 
 ---
 
-[Next: Appendices →](appendices.md)
+[Next: Native Libraries →](18_native_libraries.md)

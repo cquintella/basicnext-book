@@ -1,0 +1,8 @@
+IMPORT DemoCounter AS Demo
+
+FUNCTION Start() AS VOID
+    LET counter AS Demo.Counter = NEW Demo.Counter(21)
+    PRINT counter.Doubled()
+    PRINT Demo.NativeAdd(2, 3)
+    RELEASE counter
+END FUNCTION

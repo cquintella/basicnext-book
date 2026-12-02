@@ -160,7 +160,7 @@ Every `IMPORT` in the program is looked up in the same ordered list of directori
 1. the directory of the entry file;
 2. the `modules/` subdirectory of that directory, when present;
 3. the standard library (`modules/bn` of the installation, or the one the `BN_HOME` environment variable names);
-4. the directories in the `module-path` array of `config.toml`;
+4. the directories in the `module_path` array of `config.toml`;
 5. the directories given with `--module-path`, in command-line order.
 
 Because the list starts at the entry file, an import inside `geo/area.bn` that wants its neighbour `geo/util.bn` writes `IMPORT geo.util AS Util`, not `IMPORT util AS Util`.
@@ -175,7 +175,7 @@ bnc --module-path ../shared main.bn -o main
 or once for the project, in `config.toml`. A relative path there is taken from the directory of the `config.toml` file:
 
 ```toml
-module-path = ["../shared", "vendor/bn"]
+module_path = ["../shared", "vendor/bn"]
 ```
 
 The toolchain uses `config.toml` from the current directory, or the one beside the executable, or the file named with `--config <file>`. Since the list is searched in order, a file in the entry directory shadows a file with the same name further down. Keep library names distinct.

@@ -27,6 +27,7 @@ Most operations can fail, so they return `T OR Error`. The examples below test `
 | `HOST.Exec` | `IMPORT HOST.Exec AS Exec` | running another program |
 | `HOST.Env` | `IMPORT HOST.Env AS Env` | reading environment variables |
 | `HOST.Config` | `IMPORT HOST.Config AS Config` | reading and updating the string registry in the HOST configuration |
+| `HOST.NativeHandle` | `IMPORT HOST.NativeHandle AS NativeHandle` | base class for opaque native handle types in native library modules ([chapter 18](18_native_libraries.md)) |
 | `HOST.Net` | `IMPORT HOST.Net AS Net` | addresses, name resolution, TCP, UDP, ping ([chapter 14](14_networking.md)) |
 
 The normative contracts are in the language specification: [`host.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/host.md), [`console.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/console.md), [`host-exec.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/host-exec.md), and [`host-net.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/host-net.md), and [`host-env.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/host-env.md).
@@ -318,7 +319,7 @@ an operation.
 | `HOST_CAPABILITY_UNAVAILABLE` | The host refuses a capability, or an operation needs a terminal and standard output is not one. |
 | `INDEX_OUT_OF_BOUNDS` | `PrintAt` writes outside the window. |
 | `TARGET_UNSUPPORTED_HOST` | `bnc` cannot compile a host operation for the target. |
-| `CONFIG_INVALID` | The selected HOST configuration cannot be read or contains invalid TOML or registry values. Execution stops before `Start`. |
+| `CONFIG_INVALID` | The selected HOST configuration cannot be read or contains invalid TOML, `[host.libraries]` roots, or registry values. Execution stops before `Start`. |
 
 ## Summary
 

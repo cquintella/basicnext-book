@@ -13,7 +13,7 @@ Every `BN*` facility is an external module backed by a host or provider interfac
 1. the directory of the entry file;
 2. the `modules/` subdirectory of that directory, when present;
 3. the standard library (`modules/bn` of the installation, or the one the `BN_HOME` environment variable names);
-4. the directories in the `module-path` array of `config.toml`;
+4. the directories in the `module_path` array of `config.toml`;
 5. the directories given with `--module-path`, in command-line order.
 
 The same list applies to `bni check`, `bni run`, `bni eval`, and `bnc`. [Chapter 8](08_modules.md#where-the-toolchain-looks-the-module-search-path) explains it with examples.
@@ -25,6 +25,28 @@ The standard library ships as `.bn` source. An installed toolchain finds it by w
 - a portable `modules/bn` beside the executable or in the working directory.
 
 A system install therefore places the modules at, for example, `/usr/local/share/bn/modules/bn`, and needs no further configuration. A bare release binary downloaded on its own finds none of these, and then the standard library has to be named explicitly with `--module-path`, as the book's own check script does.
+
+## Native members and `HOST.NativeHandle`
+
+A library module backed by native code declares its native operations as bodyless functions, methods, or constructors — written as a single header line without `END FUNCTION` — and marks its opaque native handle types by extending `HOST.NativeHandle`:
+
+```basic
+IMPORT HOST.NativeHandle AS NativeHandle
+
+EXPORT CLASS Counter EXTENDS NativeHandle
+    PUBLIC FUNCTION CONSTRUCTOR(start AS INT64)
+    PUBLIC FUNCTION Value() AS INT64
+    PUBLIC FUNCTION Doubled() AS INT64
+        RETURN SELF.Value() * 2
+    END FUNCTION
+END CLASS
+
+EXPORT FUNCTION NativeAdd(a AS INTEGER, b AS INTEGER) AS INTEGER
+```
+
+A class extending `HOST.NativeHandle` declares no instance fields, no `STATIC` variables (`CONST` declarations are allowed), and no Basic Next `DESTRUCTOR`; its lifetime is managed by ARC, which runs the provider's destroy function when the last strong reference ends. Bodyless declarations are rejected outside a native handle class or a module whose binding descriptor names a native archive.
+
+Dynamic loading of provider shared objects (both in `bni run` and in executables built with `bnc --dynamic-libraries`), `[host.libraries].native_roots` in `bnconfig.toml`, and the `LIBRARY_LOAD_REFUSED` checks are explained in full in [Chapter 18](18_native_libraries.md).
 
 ---
 
