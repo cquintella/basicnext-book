@@ -8,38 +8,55 @@ A program reaches the operating system only through `HOST`, the one built-in int
 
 A running program is a *process*: an instance of the program that the operating system has loaded, given memory, and scheduled to run. Everything a process can do beyond computing — read a file, open a network connection, learn the time, start another program — it does by asking the operating system, which decides whether to grant the request. The operating system also hands every process a small amount of information when it starts: the *command-line arguments* typed after the program's name, and the *environment*, a set of named text variables such as `PATH` or `HOME` inherited from the process that started it. When the process ends, it returns an *exit status*, a small integer by which it tells its parent whether it succeeded; by convention `0` means success.
 
-Access to the operating system is also a question of security. The *principle of least privilege* holds that every part of a system should operate with the smallest set of rights its task requires, so that an error or an attack can do no more damage than that task allows (Saltzer and Schroeder, 1975). One way to apply the principle is through *capabilities*: a capability is a reference that both designates a resource and conveys the right to use it, so that a program can affect only what it holds a capability for (Dennis and Van Horn, 1966). Basic Next organizes its access to the operating system in this spirit. Each kind of access is a separate capability of `HOST`, and a program must name in its imports the capabilities it intends to use. A reader can tell from the first lines of a file whether it touches the file system or the network, and the host can refuse a capability that its execution policy does not allow.
+Access to the operating system is also a question of security. The *principle of least privilege* holds that every part of a system should operate with the smallest set of rights its task requires, so that an error or an attack can do no more damage than that task allows (Saltzer and Schroeder, 1975). One way to apply the principle is through *capabilities*: a capability is a reference that both designates a resource and conveys the right to use it, so that a program can affect only what it holds a capability for (Dennis and Van Horn, 1966). Basic Next organizes its access to the operating system in this spirit. Each kind of access is a separate capability of `HOST`, always written with its full name, `HOST.FileSystem` or `HOST.Net`, or through an alias that an `IMPORT` gives it. Because every use names the capability, the toolchain knows which capabilities a program uses, and the host can refuse one that its execution policy does not allow before the program starts.
 
 ## Capabilities
 
-A program reaches the operating system only through `HOST`. Each capability is imported explicitly (`IMPORT HOST.Clock AS Clock`), except `HOST.Args` and `HOST.NumProcs`, which need no import, and `HOST.Console`, whose import is optional. Nothing reaches the network, the file system, or other processes unless the program says so in its imports, and a restricted host can refuse an import before `Start` runs (`HOST_CAPABILITY_UNAVAILABLE`).
+A program reaches the operating system only through `HOST`. Every capability can be written in full, with no import:
+
+```basic
+FUNCTION Start() AS VOID
+    LET now AS TIMESTAMP = HOST.Clock.Now()
+    PRINT "Positive:", now > 0
+END FUNCTION
+```
+
+```
+Positive: TRUE
+```
+
+An import gives a capability a short name: after `IMPORT HOST.Clock AS Clock`, `Clock.Now()` and `HOST.Clock.Now()` are the same call. The import only names the capability. Removing it and writing `HOST.Clock.` for every `Clock.` does not change what the program does. Most examples in this book import the capabilities they use, so that the first lines of a file list them.
+
+What decides whether a program may run is the *use* of a capability, not its import. A capability is used when the program names it, through `HOST.` or through an alias; an import that nothing names is not a use. The capabilities a program uses are the ones its host must provide and its execution policy governs, and the ones `bnc` links into the executable. A restricted host refuses a used capability before `Start` runs (`HOST_CAPABILITY_UNAVAILABLE`).
 
 Most operations can fail, so they return `T OR Error`. The examples below test `IS Error` and use the value in the `ELSE` branch, where it has been narrowed to `T`.
 
-| Capability | Import | Use it for |
+| Capability | Usual alias | Use it for |
 | --- | --- | --- |
-| `HOST.Args` | none | command-line arguments |
+| `HOST.Args` | none; read only in `Start` | command-line arguments |
 | `HOST.Clock` | `IMPORT HOST.Clock AS Clock` | wall-clock time and elapsed time |
 | `HOST.NumProcs` | none | sizing a worker pool |
-| `HOST.Console` | optional: `IMPORT HOST.Console AS CON` | clearing the screen, positioned text, window size |
+| `HOST.Console` | `IMPORT HOST.Console AS CON` | clearing the screen, positioned text, window size |
 | `HOST.Random` | `IMPORT HOST.Random AS R` | reproducible pseudorandom numbers |
 | `HOST.FileSystem` | `IMPORT HOST.FileSystem AS FS` | reading and writing files ([chapter 13](13_files.md)) |
 | `HOST.Exec` | `IMPORT HOST.Exec AS Exec` | running another program |
-| `HOST.Env` | `IMPORT HOST.Env AS Env` | reading environment variables |
+| `HOST.Env` | `IMPORT HOST.Env AS Env`; read only in `Start` | reading environment variables |
 | `HOST.Config` | `IMPORT HOST.Config AS Config` | reading and updating the string registry in the HOST configuration |
 | `HOST.NativeHandle` | `IMPORT HOST.NativeHandle AS NativeHandle` | base class for opaque native handle types in native library modules ([chapter 18](18_native_libraries.md)) |
 | `HOST.Net` | `IMPORT HOST.Net AS Net` | addresses, name resolution, TCP, UDP, ping ([chapter 14](14_networking.md)) |
 
-The normative contracts are in the language specification: [`host.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/host.md), [`console.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/console.md), [`host-exec.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/host-exec.md), and [`host-net.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/host-net.md), and [`host-env.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/host-env.md).
+`HOST.Args` and the reads of `HOST.Env` describe how the process was started, so they are read in one place: the body of `FUNCTION Start`. Reading them in any other function, in the same module or another, is the static error `HOST_START_SCOPE`. `Start` reads the values and passes them on as parameters, which keeps every other function independent of how the program was launched and easy to test with values of its own.
+
+The normative contracts are in the language specification: [`host.md`](https://github.com/cquintella/BasicNext/blob/v0.7.1/language/0.7/host.md), [`console.md`](https://github.com/cquintella/BasicNext/blob/v0.7.1/language/0.7/console.md), [`host-exec.md`](https://github.com/cquintella/BasicNext/blob/v0.7.1/language/0.7/host-exec.md), and [`host-net.md`](https://github.com/cquintella/BasicNext/blob/v0.7.1/language/0.7/host-net.md), and [`host-env.md`](https://github.com/cquintella/BasicNext/blob/v0.7.1/language/0.7/host-env.md).
 
 ### `HOST.Args`
 
-`HOST.Args` holds the command-line arguments. Only the executable module (the one with `Start`) may use it. `HOST.Args[0]` is the absolute path of the program; the arguments given after `--` follow it. `LEN(HOST.Args)` counts them all, including entry `0`.
+`HOST.Args` holds the command-line arguments. Only the body of `FUNCTION Start` may read it. `HOST.Args[0]` is the absolute path of the program; the arguments given after `--` follow it. `LEN(HOST.Args)` counts them all, including entry `0`.
 
 ```basic
 FUNCTION Start() AS INTEGER
     IF LEN(HOST.Args) < 2 THEN
-        PRINT "usage: greet NAME..."
+        EPRINT "usage: greet NAME..."
         RETURN 2
     END IF
     FOR i AS INTEGER = 1 TO LEN(HOST.Args) - 1
@@ -58,6 +75,31 @@ Hello, Bia!
 ```
 
 Returning an `INTEGER` from `Start` sets the exit status, so the usage case exits with `2`.
+
+A helper function may not read the arguments itself:
+
+<!-- bn-check: expect-error -->
+```basic
+FUNCTION Greeting() AS STRING
+    RETURN "Hello, " + HOST.Args[1]
+END FUNCTION
+
+FUNCTION Start() AS VOID
+    PRINT Greeting()
+END FUNCTION
+```
+
+```text
+error[HOST_START_SCOPE]: HOST read outside Start: HOST.Args and the HOST.Env reads are valid only in the body of FUNCTION Start
+ --> greeting.bn:2:24
+  |
+2 |     RETURN "Hello, " + HOST.Args[1]
+  |                        ^
+  = cause: HOST.Args and the HOST.Env reads are valid only in the body of FUNCTION Start
+  = help: read the value in Start and pass it on as a parameter
+```
+
+The correction follows the `help` line: `Start` reads the argument and passes it to `Greeting(name AS STRING)` as a parameter.
 
 ### `HOST.Clock`
 
@@ -106,7 +148,41 @@ END FUNCTION
 
 ### `HOST.Console`
 
-`PRINT` and `INPUT()` need no import. `HOST.Console` adds screen control:
+`PRINT`, `EPRINT`, and `INPUT()` are statements of the language and name no capability. A process has two output streams. *Standard output* carries the program's results; *standard error* carries messages about the run, such as warnings, errors, and usage text, so that they still reach the user when the results are redirected to a file or a pipe (Kernighan and Pike, 1984). `PRINT` writes to standard output; `EPRINT` renders its values exactly as `PRINT` does and writes them to standard error:
+
+```basic
+FUNCTION Start() AS VOID
+    PRINT "step 1"
+    EPRINT "warning:", 42, "items skipped"
+    PRINT "step 2"
+END FUNCTION
+```
+
+In a terminal, where both streams appear together, the lines keep the order of the program:
+
+```
+step 1
+warning: 42 items skipped
+step 2
+```
+
+Redirecting standard error away (`2>/dev/null`) leaves `step 1` and `step 2`; redirecting standard output away (`>/dev/null`) leaves only the warning.
+
+The order holds because of how the two streams are written. `PRINT` output is *buffered*: it is collected in memory and handed to the operating system in larger pieces, which is much cheaper than one system call per line. `EPRINT` output is not buffered, and before `EPRINT` writes, everything `PRINT` has buffered is written out first. A message on standard error therefore never overtakes the results printed before it. This is why the `HOST.Args` example uses `EPRINT` for its usage message.
+
+Where `EPRINT` text goes depends on the host that runs the program:
+
+| Host | `EPRINT` text goes to |
+| --- | --- |
+| `bni run`, a program built by `bnc` | the process's standard error |
+| `bnr` | its standard error, apart from the `PRINT` output |
+| `bni eval --session` | the `"stderr"` field of the turn's answer; `PRINT` fills `"stdout"` |
+| `bni dap` (the debugger) | an `output` event of category `stderr` ([chapter 16](16_debugging_and_profiling.md)) |
+| Jupyter kernel | a `stderr` stream message |
+
+A session turn (in `bnr`, `bni eval --session`, or a Jupyter cell) holds what it prints until the turn ends. Each of the two fields keeps at most the turn's last 256 KiB: when a turn prints more, the oldest lines are dropped first, and the field begins with one line that says how many bytes were dropped. Output written by a task follows the same bound ([chapter 15](15_concurrency.md)). A program run by `bni run` or built by `bnc` writes its own `PRINT` and `EPRINT` output directly, with no such bound.
+
+`HOST.Console` adds screen control:
 
 | Method | Needs a terminal (TTY) |
 | --- | --- |
@@ -213,7 +289,9 @@ The captured text includes the child's own final newline. `Run` takes the argume
 
 ### `HOST.Env`
 
-`Env.Get(name)` and `Env.Has(name)` read environment variables of the running process. The surface is strictly read-only: no modifying or removing variables and no enumeration is provided.
+`Env.Get(name)` and `Env.Has(name)` read environment variables of the running process. The surface is strictly read-only: no modifying or removing variables and no enumeration is provided. Like `HOST.Args`, the two reads are valid only in the body of `Start`; the import itself may appear in any module.
+
+The `host_start.bn` example reads the name from `HOST.Args` and checks `HOST.Env.Has("BN_GREETING")` in `Start`. It reads the greeting through the alias `Env.Get`. The full name `HOST.Env.Get` makes the same call. If the variable is absent, the example writes a warning with `EPRINT` and sends the default greeting to standard output. [Complete example](https://github.com/cquintella/BasicNext/blob/v0.7.1/examples/host_start.bn).
 
 ```basic
 IMPORT HOST.Env AS Env
@@ -236,6 +314,26 @@ END FUNCTION
 Both calls return an alternative, because reading the environment is a host capability that can fail. `Has` yields `BOOLEAN OR Error`, and a condition accepts only `BOOLEAN`, so `IF Env.Has("USER") THEN` is rejected with `TYPE_MISMATCH`. Testing `IS Error` first and returning narrows `present` to `BOOLEAN` for the rest of the function, which is what lets the following `IF` typecheck.
 
 `Get` returns an `Error` with `Code = Env.NOT_SET` if the variable does not exist. If the variable name is empty, contains `=`, or contains NUL bytes, `Env.INVALID_NAME` is returned. If the environment variable contains invalid UTF-8 bytes, `Env.INVALID_UTF8` is returned. If restricted by policy (`host.env.mode = "deny"` in `bnconfig.toml`), `Env.POLICY_DENIED` is returned.
+
+These error codes are values, not reads, so any function may compare against them. `Start` reads the variable and a helper interprets the result:
+
+```basic
+FUNCTION Describe(user AS STRING OR Error) AS STRING
+    IF user IS Error THEN
+        IF user.Code = HOST.Env.NOT_SET THEN
+            RETURN "USER is not set"
+        END IF
+        RETURN "environment unavailable: " + user.Message
+    END IF
+    RETURN "Current user: " + user
+END FUNCTION
+
+FUNCTION Start() AS VOID
+    PRINT Describe(HOST.Env.Get("USER"))
+END FUNCTION
+```
+
+With `USER` set to `ana`, the program prints `Current user: ana`; without it, `USER is not set`. Moving the `Env.Get` call into `Describe` would be `HOST_START_SCOPE`.
 
 ### `HOST.Config`
 
@@ -306,30 +404,28 @@ filesystem policy allows the write. The link stays in place.
 
 ### Interpreter and Compiler Support
 
-Every example in this chapter runs under `bni run`. `bnc` compiles the
-`Args`, `Clock`, `NumProcs`, `Console`, `Exec`, `Env`, and `Config`
-examples. It compiles `R.Random()` when `R.Seed` is called in the same
-function. Use `bni` if `bnc` reports `TARGET_UNSUPPORTED_HOST` for
-an operation.
+Both `bni` and `bnc` support the capabilities shown in this chapter. In both, `R.Random()` works with or without an earlier `R.Seed` call.
 
 ## Diagnostics Introduced in This Chapter
 
 | Diagnostic | Raised when |
 | --- | --- |
-| `HOST_CAPABILITY_UNAVAILABLE` | The host refuses a capability, or an operation needs a terminal and standard output is not one. |
+| `HOST_CAPABILITY_UNAVAILABLE` | The host refuses a capability the program uses, or an operation needs a terminal and standard output is not one. |
+| `HOST_START_SCOPE` | `HOST.Args`, `Env.Get`, or `Env.Has` is read outside the body of `FUNCTION Start`. |
 | `INDEX_OUT_OF_BOUNDS` | `PrintAt` writes outside the window. |
 | `TARGET_UNSUPPORTED_HOST` | `bnc` cannot compile a host operation for the target. |
 | `CONFIG_INVALID` | The selected HOST configuration cannot be read or contains invalid TOML, `[host.libraries]` roots, or registry values. Execution stops before `Start`. |
 
 ## Summary
 
-`HOST` is the only path from a Basic Next program to the operating system, and each of its capabilities appears in the program's imports, apart from `Args`, `NumProcs`, and the optional `Console`. A reader can therefore tell from the first lines of a file what it may do to the system it runs on. Host operations that can fail return `T OR Error`, and the program tests `IS Error` before using the value. The capabilities of this chapter supply the command line (`HOST.Args`), the time (`HOST.Clock`), the processor count (`HOST.NumProcs`), screen control (`HOST.Console`), reproducible pseudorandom numbers (`HOST.Random`), other programs (`HOST.Exec`), the environment (`HOST.Env`), and the configuration registry (`HOST.Config`).
+`HOST` is the only path from a Basic Next program to the operating system. Every capability is named where it is used, as `HOST.<capability>` or through the alias an `IMPORT` gives it, and the capabilities a program uses are the ones its host must provide and may refuse. The command line and the environment are read only in `Start`, which passes the values on. `PRINT` writes results to standard output and `EPRINT` writes messages to standard error, in program order. Host operations that can fail return `T OR Error`, and the program tests `IS Error` before using the value. The capabilities of this chapter supply the command line (`HOST.Args`), the time (`HOST.Clock`), the processor count (`HOST.NumProcs`), screen control (`HOST.Console`), reproducible pseudorandom numbers (`HOST.Random`), other programs (`HOST.Exec`), the environment (`HOST.Env`), and the configuration registry (`HOST.Config`).
 
 The next chapter covers the capability most programs need sooner or later: files.
 
 ## References
 
 - Dennis, J. B., and Van Horn, E. C. (1966). Programming Semantics for Multiprogrammed Computations. *Communications of the ACM*, 9(3), 143–155. https://doi.org/10.1145/365230.365252
+- Kernighan, B. W., and Pike, R. (1984). *The UNIX Programming Environment*. Prentice Hall.
 - Saltzer, J. H., and Schroeder, M. D. (1975). The Protection of Information in Computer Systems. *Proceedings of the IEEE*, 63(9), 1278–1308. https://doi.org/10.1109/PROC.1975.9939
 
 ---
