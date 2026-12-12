@@ -136,7 +136,7 @@ END FUNCTION
 Error 6 in BNLog.Logger.New: HOST.Console capability is required (cause: the destination needs IMPORT HOST.Console)
 ```
 
-The full contract (levels, records, limits, destinations, errors and every format's layout) is in [`language/0.6/bnlog.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/bnlog.md).
+The full contract (levels, records, limits, destinations, errors and every format's layout) is in [`language/0.7/bnlog.md`](https://github.com/cquintella/bnstd/blob/65788d37594c15264e1c07fd48f88b0a341b5709/language/0.7/bnlog.md).
 
 ---
 

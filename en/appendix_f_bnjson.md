@@ -16,7 +16,7 @@ The limits are fixed and are part of the contract: a document may be nested at m
 
 Nested documents are *moved*, not shared. `SetJson`, `AppendJson`, and `SetJsonAt` consume the child handle they are given, and `Clone` is the one way to obtain an independent duplicate. The scalar accessors (`GetString`, `SetInteger`, and their siblings) allocate no handles at all.
 
-The normative contract is [`language/0.6/bnjson.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/bnjson.md).
+The normative contract is [`language/0.7/bnjson.md`](https://github.com/cquintella/bnstd/blob/65788d37594c15264e1c07fd48f88b0a341b5709/language/0.7/bnjson.md).
 
 ## Companion codecs
 

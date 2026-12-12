@@ -13,7 +13,7 @@ IMPORT BNSqlite AS Sqlite
 
 Omitting `IMPORT BNData` is detected during semantic analysis and rejected with compile-time diagnostic `E0450`.
 
-The normative language specification is [`language/0.6/bnsqlite.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/bnsqlite.md).
+The normative language specification is [`language/0.7/bnsqlite.md`](https://github.com/cquintella/bnstd/blob/65788d37594c15264e1c07fd48f88b0a341b5709/language/0.7/bnsqlite.md).
 
 ---
 

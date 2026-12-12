@@ -12,6 +12,8 @@ A *library* is a collection of declarations written once and reused by many prog
 
 The mathematics standard library is the `BNMath` module. Every use requires an import; the alias is used for member calls.
 
+See the [BNMath contract](https://github.com/cquintella/bnstd/blob/65788d37594c15264e1c07fd48f88b0a341b5709/language/0.7/bnmath.md) for the full API.
+
 ```basic
 IMPORT BNMath AS Math
 LET root AS FLOAT = Math.SQRT(9.0)
@@ -142,7 +144,7 @@ IF words IS S.Tokenizer THEN
 END IF
 ```
 
-`Len`/`Length` report Unicode scalar values, `LowCaps` and `HiCaps` perform Unicode-aware case conversion, and `Tokenizer` walks separator-delimited tokens. `S.String` instances follow the same ARC rules as other class objects: strong bindings retain them, scope exit releases them, and weak bindings become `NULL` when the last strong reference is gone. See the full API in [`language/0.6/bnstring.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/bnstring.md) and the runnable [`bnstring_tour.bn`](https://github.com/cquintella/BasicNext/blob/v0.6.10/examples/bnstring_tour.bn).
+`Len`/`Length` report Unicode scalar values, `LowCaps` and `HiCaps` perform Unicode-aware case conversion, and `Tokenizer` walks separator-delimited tokens. `S.String` instances follow the same ARC rules as other class objects: strong bindings retain them, scope exit releases them, and weak bindings become `NULL` when the last strong reference is gone. See the full API in [`language/0.7/bnstring.md`](https://github.com/cquintella/bnstd/blob/65788d37594c15264e1c07fd48f88b0a341b5709/language/0.7/bnstring.md) and the runnable [`bnstring_tour.bn`](https://github.com/cquintella/BasicNext/blob/v0.6.10/examples/bnstring_tour.bn).
 
 Note the test on `words`. `Tokenizer` returns `S.Tokenizer OR NULL`, and `IS` names the member being tested; there is no `IS NOT` form, so the code asks for the member it wants to use.
 

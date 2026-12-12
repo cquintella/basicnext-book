@@ -10,7 +10,7 @@ Cryptography gives a program three guarantees about data it does not control: th
 IMPORT BNCrypto AS Crypto
 ```
 
-The normative contract is [`language/0.6/bncrypto.md`](https://github.com/cquintella/BasicNext/blob/main/language/0.6/bncrypto.md). The repository also ships `examples/bncrypto_tour.bn`, which calls every function of the module and checks each result against the published test vectors; it is a good place to copy working code from.
+The normative contract is [`language/0.7/bncrypto.md`](https://github.com/cquintella/bnstd/blob/65788d37594c15264e1c07fd48f88b0a341b5709/language/0.7/bncrypto.md). The repository also ships `examples/bncrypto_tour.bn`, which calls every function of the module and checks each result against the published test vectors; it is a good place to copy working code from.
 
 ## Two layers: what you need, and how to tune it
 
