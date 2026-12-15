@@ -7,7 +7,7 @@
 
 ![Basic Next Book Cover](../cover.jpg)
 
-> **Note:** This tutorial covers the **0.7 line** of Basic Next, checked against the 0.7.4 toolchain. The normative specification lives in [`language/0.7/0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/0.7.md), with the grammar in [`0.7.ebnf`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/0.7.ebnf) and the reserved word list in [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/keywords.md). Official releases, documentation, and news are published at [http://basicnext.org](http://basicnext.org).
+> **Note:** This tutorial covers the **0.7 line** of Basic Next, checked against the 0.7.5 toolchain. The normative specification lives in [`language/0.7/0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.5/language/0.7/0.7.md), with the grammar in [`0.7.ebnf`](https://github.com/cquintella/BasicNext/blob/v0.7.5/language/0.7/0.7.ebnf) and the reserved word list in [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.7.5/language/0.7/keywords.md). Official releases, documentation, and news are published at [http://basicnext.org](http://basicnext.org).
 
 This chapter installs the toolchain, writes a first program, checks it, runs it with the interpreter, compiles it to a native executable, and reads the message the compiler gives when a program is wrong. Everything else in the book builds on these four steps.
 
@@ -47,9 +47,9 @@ Copy or link the resulting binaries (`target/release/bni` and `target/release/bn
 
 ```sh
 $ bni --version
-bni 0.7.4
+bni 0.7.5
 $ bnc --version
-bnc 0.7.4
+bnc 0.7.5
 ```
 
 ## A First Program

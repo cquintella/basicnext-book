@@ -334,7 +334,7 @@ The same file applies to `bni run`. To use another file, export `BN_HOST_CONFIG`
 | --- | --- |
 | `CONFIG_INVALID` | The HOST configuration cannot be read or contains an invalid policy. |
 
-File operations report failures as `Error` values, not diagnostics; their codes (`FS.NOT_FOUND`, `FS.POLICY_DENIED`, and the others) are listed in [`host.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/host.md).
+File operations report failures as `Error` values, not diagnostics; their codes (`FS.NOT_FOUND`, `FS.POLICY_DENIED`, and the others) are listed in [`host.md`](https://github.com/cquintella/BasicNext/blob/v0.7.5/language/0.7/host.md).
 
 ## Summary
 

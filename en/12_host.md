@@ -47,7 +47,7 @@ Most operations can fail, so they return `T OR Error`. The examples below test `
 
 `HOST.Args` and the reads of `HOST.Env` describe how the process was started, so they are read in one place: the body of `FUNCTION Start`. Reading them in any other function, in the same module or another, is the static error `HOST_START_SCOPE`. `Start` reads the values and passes them on as parameters, which keeps every other function independent of how the program was launched and easy to test with values of its own.
 
-The normative contracts are in the language specification: [`host.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/host.md), [`console.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/console.md), [`host-exec.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/host-exec.md), and [`host-net.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/host-net.md), and [`host-env.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/host-env.md).
+The normative contracts are in the language specification: [`host.md`](https://github.com/cquintella/BasicNext/blob/v0.7.5/language/0.7/host.md), [`console.md`](https://github.com/cquintella/BasicNext/blob/v0.7.5/language/0.7/console.md), [`host-exec.md`](https://github.com/cquintella/BasicNext/blob/v0.7.5/language/0.7/host-exec.md), and [`host-net.md`](https://github.com/cquintella/BasicNext/blob/v0.7.5/language/0.7/host-net.md), and [`host-env.md`](https://github.com/cquintella/BasicNext/blob/v0.7.5/language/0.7/host-env.md).
 
 ### `HOST.Args`
 
@@ -308,7 +308,7 @@ The captured text includes the child's own final newline. `Run` takes the argume
 
 `Env.Get(name)` and `Env.Has(name)` read environment variables of the running process. The surface is strictly read-only: no modifying or removing variables and no enumeration is provided. Like `HOST.Args`, the two reads are valid only in the body of `Start`; the import itself may appear in any module.
 
-The `host_start.bn` example reads the name from `HOST.Args` and checks `HOST.Env.Has("BN_GREETING")` in `Start`. It reads the greeting through the alias `Env.Get`. The full name `HOST.Env.Get` makes the same call. If the variable is absent, the example writes a warning with `EPRINT` and sends the default greeting to standard output. [Complete example](https://github.com/cquintella/BasicNext/blob/v0.7.4/examples/host_start.bn).
+The `host_start.bn` example reads the name from `HOST.Args` and checks `HOST.Env.Has("BN_GREETING")` in `Start`. It reads the greeting through the alias `Env.Get`. The full name `HOST.Env.Get` makes the same call. If the variable is absent, the example writes a warning with `EPRINT` and sends the default greeting to standard output. [Complete example](https://github.com/cquintella/BasicNext/blob/v0.7.5/examples/host_start.bn).
 
 ```basic
 IMPORT HOST.Env AS Env

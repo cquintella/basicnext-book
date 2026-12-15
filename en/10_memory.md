@@ -271,7 +271,7 @@ END FUNCTION
 
 Restoring an opaque pointer to a different element type stops the program with `POINTER_TYPE_MISMATCH`, and restoring it to a fixed length that differs from the region's stops it with `POINTER_LENGTH_MISMATCH`. A pointer that refers to no region at all is reported as `NULL_POINTER_ACCESS` when it is read or written. In each case the failure is reported where it occurs, never left to corrupt memory silently, on both backends.
 
-The normative ownership rules are in [`0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/0.7.md#memory-model-arc).
+The normative ownership rules are in [`0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.5/language/0.7/0.7.md#memory-model-arc).
 
 ## Diagnostics Introduced in This Chapter
 
