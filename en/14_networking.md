@@ -254,7 +254,7 @@ Its servers, routes, cookies, sessions, and static file serving are described in
 
 ## Interpreter and Compiler Support
 
-Every example in this chapter runs under `bni run`. `bnc` compiles the TCP, UDP, `CIDR`, and `Ping` examples, and rejects the remaining network methods with `TARGET_UNSUPPORTED_HOST`: the `Address` predicates (`IsIPv4`, `IsLoopback`, …) and `TCPStream.SetTimeouts`, `ShutdownRead`, and `ShutdownWrite`. When `bnc` refuses an operation, run the program with `bni` instead.
+Every example in this chapter runs under `bni run`, and `bnc` compiles every one of them, the `Address` predicates (`IsIPv4`, `IsLoopback`, …) and `TCPStream.SetTimeouts`, `ShutdownRead`, and `ShutdownWrite` included.
 
 ## Summary
 

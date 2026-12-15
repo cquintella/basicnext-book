@@ -172,7 +172,7 @@ Six `INTEGER`s of four bytes each occupy 24 bytes. `SIZEOF` is a compile-time er
 error[TYPE_MISMATCH]: Type mismatch: Expected mutable indexed value, but found STRING index in indexed assignment.
 ```
 
-A program that needs a different string builds one, by concatenation with `+` or `+=` ([chapter 3](03_operators_and_conversions.md)). The `BNString` module ([chapter 11](11_standard_library.md)) adds searching, trimming, case conversion, and splitting.
+A program that needs a different string builds one, by concatenation with `+` or `+=`, or formats and parses numbers with the core built-ins `STR` and `VAL` ([chapter 3](03_operators_and_conversions.md)). The `BNString` module ([chapter 11](11_standard_library.md)) adds searching, trimming, case conversion, strict numeric literal parsing (`ToNumber`), and splitting.
 
 ## Structures (`STRUCT`)
 

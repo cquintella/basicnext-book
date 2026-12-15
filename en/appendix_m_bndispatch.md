@@ -2,7 +2,7 @@
 
 [← Previous: Appendix L: BNFfi — C Foreign Function Interface](appendix_l_bnffi.md) · [Contents](toc.md)
 
-`BNDispatch` provides bounded queues, tasks, and synchronization primitives. [Chapter 15](15_concurrency.md) teaches it with complete programs; this appendix lists its members, bounds, and error codes. The normative contract is [`bndispatch.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/bndispatch.md), and the `ASYNC`/`AWAIT` rules are in [`0.6.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/0.6.md#bounded-asyncawait).
+`BNDispatch` provides bounded queues, tasks, and synchronization primitives. [Chapter 15](15_concurrency.md) teaches it with complete programs; this appendix lists its members, bounds, and error codes. The normative contract is [`bndispatch.md`](https://github.com/cquintella/bnstd/blob/65788d37594c15264e1c07fd48f88b0a341b5709/language/0.7/bndispatch.md), and the `ASYNC`/`AWAIT` rules are in [`0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/0.7.md#bounded-asyncawait).
 
 ```basic
 IMPORT BNDispatch AS Dispatch

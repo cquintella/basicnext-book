@@ -2,12 +2,12 @@
 
 [← Previous: Preface](00_preface.md) · [Contents](toc.md)
 
-**Author:** Carlos Quintella  
+**Author:** Carlos Alvaro Quintella  
 **License:** Mozilla Public License 2.0 (MPL-2.0)
 
 ![Basic Next Book Cover](../cover.jpg)
 
-> **Note:** This tutorial covers the **0.6 line** of Basic Next, checked against the 0.6.14 toolchain. The normative specification lives in [`language/0.6/0.6.md`](https://github.com/cquintella/BasicNext/blob/v0.6.14/language/0.6/0.6.md), with the grammar in [`0.6.ebnf`](https://github.com/cquintella/BasicNext/blob/v0.6.14/language/0.6/0.6.ebnf) and the reserved word list in [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.6.14/language/0.6/keywords.md). Official releases, documentation, and news are published at [http://basicnext.org](http://basicnext.org).
+> **Note:** This tutorial covers the **0.7 line** of Basic Next, checked against the 0.7.4 toolchain. The normative specification lives in [`language/0.7/0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/0.7.md), with the grammar in [`0.7.ebnf`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/0.7.ebnf) and the reserved word list in [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/keywords.md). Official releases, documentation, and news are published at [http://basicnext.org](http://basicnext.org).
 
 This chapter installs the toolchain, writes a first program, checks it, runs it with the interpreter, compiles it to a native executable, and reads the message the compiler gives when a program is wrong. Everything else in the book builds on these four steps.
 
@@ -15,16 +15,20 @@ This chapter installs the toolchain, writes a first program, checks it, runs it 
 
 The toolchain is three programs: `bni` checks and interprets programs, `bnc` compiles them to native executables, and `bnr` is an interactive read-eval-print loop. Prebuilt releases for Linux, macOS, and Windows are published on [GitHub Releases](https://github.com/cquintella/BasicNext/releases) and at [http://basicnext.org](http://basicnext.org).
 
-On Linux and macOS, the install script downloads the latest release, verifies its checksums, and installs the programs, the standard-library modules, the diagnostics catalog, and the manual pages:
+On Linux and macOS, download the install script, verify its SHA-256 checksum against the hash published in `README.md`, and run it. The installer downloads the latest release, checks and reports the SHA-256 hash of every downloaded release package (`bni`, `bnc`, `bnr`, and `libbn_rt.a`) against `SHA256SUMS`, and installs the programs, the standard-library modules, the diagnostics catalog, and the manual pages:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/cquintella/BasicNext/main/scripts/install.sh | bash
+curl -fsSL -o install.sh https://raw.githubusercontent.com/cquintella/BasicNext/main/scripts/install.sh
+echo "<sha256-from-README>  install.sh" | shasum -a 256 -c -   # or sha256sum -c -
+bash install.sh
 ```
 
-On Windows, in PowerShell:
+On Windows, in PowerShell, download `install.ps1`, compare its SHA-256 hash with `README.md`, and run it:
 
 ```powershell
-irm https://raw.githubusercontent.com/cquintella/BasicNext/main/scripts/install.ps1 | iex
+Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/cquintella/BasicNext/main/scripts/install.ps1 -OutFile install.ps1
+(Get-FileHash .\install.ps1 -Algorithm SHA256).Hash.ToLowerInvariant()
+powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
 ### Building from Source
@@ -43,9 +47,9 @@ Copy or link the resulting binaries (`target/release/bni` and `target/release/bn
 
 ```sh
 $ bni --version
-bni 0.6.14
+bni 0.7.4
 $ bnc --version
-bnc 0.6.14
+bnc 0.7.4
 ```
 
 ## A First Program
@@ -99,7 +103,7 @@ Such a binary may not start on another processor, so keep the default for anythi
 
 * `// A minimal ...` is a comment. It runs to the end of the line.
 * `FUNCTION Start() AS VOID` declares the entry point. Every executable program has a parameterless function named `Start`; the program begins there. `VOID` says the function returns no value. Functions are the subject of [chapter 5](05_functions.md).
-* `PRINT` writes its arguments to standard output, followed by a newline.
+* `PRINT` writes its arguments to standard output, followed by a newline. Its twin `EPRINT` writes the same text to standard error, the stream for warnings and error messages ([chapter 12](12_host.md)).
 * `END FUNCTION` closes the function.
 
 Code always lives inside a function: a statement written outside one, at the top of the file, is a syntax error (`E0100`, "Expected IMPORT or a top-level declaration").

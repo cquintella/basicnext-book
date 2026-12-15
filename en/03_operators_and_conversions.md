@@ -214,6 +214,24 @@ END FUNCTION
 
 The conversion cannot fail. A float gets the shortest text that reads back as the same value, always with a decimal point (`2.0`), or `NAN`, `INF`, `-INF`. There is no width, precision, or locale: `AS STRING` converts, it does not format. It accepts only numbers and `BOOLEAN`; a `STRING`, `NULL`, or an alternative such as `INTEGER OR Error` is a `TYPE_MISMATCH`, so narrow the value first ([chapter 7](07_alternatives_and_errors.md)).
 
+### Built-in Numeric-Text Conversions: `STR` and `VAL`
+
+Two built-in functions complement `AS STRING` without requiring an import.
+
+* `STR(numeric)` converts any numeric value to its canonical `STRING` text, producing the exact same result as `numeric AS STRING`. It avoids extra parentheses when joining numbers into a string expression.
+* `VAL(text)` parses a classic BASIC numeric prefix from a `STRING` and returns a `FLOAT`. It skips leading whitespace, reads an optional sign and decimal digits with an optional fractional part, ignores any trailing text, and returns `0.0` when no numeric prefix is present.
+
+```basic
+FUNCTION Start() AS VOID
+    LET count AS INTEGER = 42
+    LET ratio AS FLOAT = 1 / 4
+    PRINT "count=" + STR(count) + ", ratio=" + STR(ratio)    // count=42, ratio=0.25
+    PRINT VAL("42"), VAL("  -3.5kg"), VAL("abc")             // 42.0 -3.5 0.0
+END FUNCTION
+```
+
+When a program needs strict decimal literal parsing that preserves whether the text represents an `INTEGER`, an `INT64`, or a `FLOAT` and reports `NA` on invalid input instead of `0.0`, use `BNString.ToNumber` ([chapter 11](11_standard_library.md)).
+
 A conversion in the middle of an expression is a signal worth reading. It usually means a value is being carried in a type that does not match its meaning, and the better fix is often to change the declaration rather than to add the cast.
 
 ## Diagnostics Introduced in This Chapter
@@ -227,7 +245,7 @@ A conversion in the middle of an expression is a signal worth reading. It usuall
 
 ## Summary
 
-Operands share a type; a literal adapts to its neighbour only when it fits exactly. Division is three operators — `/`, `DIV`, `%` — and integers never wrap. `AND`, `OR`, `NOT`, and `XOR` are logical on `BOOLEAN` and bitwise on integers. Compound assignment and `++`/`--` update a variable in place. `AS` is the only way a value changes type, and `AS STRING` is how a number joins text.
+Operands share a type; a literal adapts to its neighbour only when it fits exactly. Division is three operators — `/`, `DIV`, `%` — and integers never wrap. `AND`, `OR`, `NOT`, and `XOR` are logical on `BOOLEAN` and bitwise on integers. Compound assignment and `++`/`--` update a variable in place. `AS` is the only way a value changes type; `AS STRING` and `STR` turn numbers into text, and `VAL` parses a numeric prefix from text into a `FLOAT`.
 
 The next chapter uses these expressions as conditions, to choose between alternatives and to repeat work.
 

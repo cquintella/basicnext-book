@@ -2,7 +2,7 @@
 
 [← Previous: Appendices](appendices.md) · [Contents](toc.md)
 
-This appendix is the reading manual for every reserved word. A command entry opens with the form you write, then says what that form does. Words that are not commands state only their role. The normative registry, including which spellings exist and which diagnostic a collision produces, is [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/keywords.md). Grammar is [`0.6.ebnf`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/0.6.ebnf); behaviour is [`0.6.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/0.6.md).
+This appendix is the reading manual for every reserved word. A command entry opens with the form you write, then says what that form does. Words that are not commands state only their role. The normative registry, including which spellings exist and which diagnostic a collision produces, is [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/keywords.md). Grammar is [`0.7.ebnf`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/0.7.ebnf); behaviour is [`0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/0.7.md).
 
 In a form, a word in uppercase is written as shown. A lowercase word is a placeholder you replace. Square brackets mark an optional part. An ellipsis repeats the preceding part. A form is the shape of the command, not a whole program.
 
@@ -524,15 +524,15 @@ END FUNCTION
 
 `IMPORT HOST.Capability AS Alias`
 
-`IMPORT path AS Alias` makes the exported declarations of `path` visible as `Alias.Name`. `path` is one or more names separated by `.`. Imports form no cycle, re-exports included; a module that reaches itself is `IMPORT_CYCLE`. A `HOST` capability other than `HOST.Args` is imported the same way: `IMPORT HOST.FileSystem AS Files`. `Exec`, `Env`, `Close`, and the other capability members are identifiers, not keywords.
+`IMPORT path AS Alias` makes the exported declarations of `path` visible as `Alias.Name`. `path` is one or more names separated by `.`. Imports form no cycle, re-exports included; a module that reaches itself is `IMPORT_CYCLE`. A `HOST` capability may be given an alias the same way, `IMPORT HOST.FileSystem AS Files`; the import only names it, since every capability is also reachable as `HOST.<capability>`. `Exec`, `Env`, `Close`, and the other capability members are identifiers, not keywords.
 
 ### HOST
 
-`HOST.Args`
+`HOST.Capability.Member`
 
 `IMPORT HOST.Capability AS Alias`
 
-`HOST` is the built-in capability object. `HOST.Args` needs no `IMPORT`. Every other capability is named with `IMPORT HOST.… AS Alias`. `HOST` itself is not re-exported by `EXPORT IMPORT`. The capabilities are taught in [chapter 12](12_host.md).
+`HOST` is the built-in capability object. Every capability is reachable as `HOST.Capability` with no `IMPORT`; an import gives it a shorter alias. `HOST.Args` and the reads of `HOST.Env` are valid only in the body of `FUNCTION Start` (`HOST_START_SCOPE`). `HOST` itself is not re-exported by `EXPORT IMPORT`. The capabilities are taught in [chapter 12](12_host.md).
 
 ## Classes, structs, and interfaces
 
@@ -632,11 +632,15 @@ END FUNCTION
 
 ### PRINT
 
-`PRINT` writes to the console, then ends the line. Several values may be written in one statement.
+`PRINT [expression, ...]` writes the values to standard output, separated by one space, then ends the line. With no expression it writes a blank line. Standard output is buffered: lines are collected and handed to the operating system in larger pieces.
+
+### EPRINT
+
+`EPRINT [expression, ...]` renders the values exactly as `PRINT` and writes them to standard error, unbuffered. Before it writes, everything `PRINT` has buffered is written out, so `PRINT` and `EPRINT` lines keep program order in a terminal. Use it for warnings, errors, and usage messages. See [chapter 12](12_host.md).
 
 ### INPUT
 
-`INPUT target` reads one line into `target`. `INPUT prompt, target` writes `prompt` first, without a line ending, then reads. `target` is a `STRING` or a `STRING OR EOF`. A number is read as text and converted with `BNMath.VAL`.
+`INPUT target` reads one line into `target`. `INPUT prompt, target` writes `prompt` first, without a line ending, then reads. `target` is a `STRING` or a `STRING OR EOF`. A number is read as text and converted with core `VAL` (for classic prefix parsing) or `BNString.ToNumber` (for strict typed decimal literals).
 
 ### LEN
 

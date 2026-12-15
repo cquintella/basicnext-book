@@ -89,6 +89,7 @@ If using a generic DAP launcher (such as Mock Debug or an executable adapter con
   * **Restart (`Ctrl+Shift+F5` / `Cmd+Shift+F5`):** Terminates and re-launches the program cleanly.
 * **Variable Inspection:** The **Variables** panel displays all active local bindings in the current stack frame, their static types (`INTEGER`, `STRING`, `FLOAT`, alternative unions, etc.), and their current evaluated values.
 * **Call Stack:** The **Call Stack** panel displays the active call hierarchy with function names and source line numbers. Clicking any ancestor frame displays that frame's local variables.
+* **Program Output:** What the program writes appears in the **Debug Console** in the order it was written, before the editor shows the next stop. `PRINT` output arrives as standard output and `EPRINT` output as standard error, which the editor usually shows in another colour. When the editor runs the program in its integrated terminal, `PRINT` and `INPUT()` use that terminal; `EPRINT` still goes to the Debug Console, so messages stay apart from the program's own text.
 
 ---
 
@@ -302,11 +303,11 @@ Basic Next includes an event-driven tracing mechanism that streams granular runt
 bni run --trace-events app.trace.ndjson app.bn
 ```
 
-Each line in the generated trace file corresponds to a single execution event containing timestamp, source span, call depth, and contextual payload:
+The first line of the trace file is a `Metadata` header with the toolchain version, the program and the start time in seconds; each later line is one execution event with its source span, call depth, and contextual payload:
 * **FunctionEntry / FunctionReturn:** Emitted when invoking or returning from functions, recording function names, argument values, and return values.
 * **LineChange / Statement:** Emitted as the interpreter transitions across source locations and statements.
 * **VariableWrite / VariableRead:** Emitted when local variables are bound, modified, or evaluated.
-* **ErrorThrown / ErrorCaught:** Emitted when errors occur and when caught by error handling blocks.
+* **ErrorThrown:** Emitted once when the program ends with an error it did not handle, recording its code and message.
 
 The resulting NDJSON stream can be consumed by external visualization tools, log aggregators, or automated regression analyzers.
 

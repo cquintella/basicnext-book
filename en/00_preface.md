@@ -4,6 +4,8 @@
 
 > My name is Carlos Alvaro Quintella, I'm the creator of Basic Next the programming language. I started this jorney because of a problem I could describe precisely but could not solve by switching the tools. Over a career in systems architecture, IT infrastructure, information security, and teaching, I watched the distance grow between having an idea and having a program that runs it. The distance is not made of algorithms. It is made of building, configuring, learning frameworks and programming conventions, and of language details I had to memorize rather than simply learn — not to mention error messages that did little to help solve the problem.
 
+Basic Next was created in August 2026, with its first version released in September 2026. After version 0.4, the language and its toolchain began to be developed through agentic programming.
+
 In this preface I explain the reasoning that produced the language, state what it does and what it does not do, and describe how the rest of the book is organized. Language resources, community announcements, and toolchain releases are hosted at the official website, [http://basicnext.org](http://basicnext.org).
 
 ## The Problem the Language Addresses
@@ -40,7 +42,7 @@ Two omissions are equally deliberate. Implicit typing was not taken from Python,
 
 ## What the Language Does Not Have
 
-A language is defined as much by its exclusions, and stating them early is more useful than discovering them in chapter nine. As of version 0.6, Basic Next has no lambdas or closures, no generic classes, no variable-size collections (yet) in the core language, no string interpolation, and no package registry. C libraries are reached only through the `BNFfi` module, never through syntax of the language. Function values exist but are restricted to module-level functions and static methods. Compilation to native code covers a typed subset of the language, and a program outside that subset is rejected before emission with a diagnostic that names the reason rather than being compiled into something that behaves differently.
+A language is defined as much by its exclusions, and stating them early is more useful than discovering them in chapter nine. As of version 0.7.4, Basic Next has no lambdas or closures, no generic classes, no variable-size collections (yet) in the core language, no string interpolation, and no package registry. C libraries are reached only through the `BNFfi` module, never through syntax of the language. Function values exist but are restricted to module-level functions and static methods. Compilation to native code covers a typed subset of the language, and a program outside that subset is rejected before emission with a diagnostic that names the reason rather than being compiled into something that behaves differently.
 
 Some of these are scheduled and some are decided against. The normative statement of scope is the language specification, not this book; where the two disagree, the specification governs.
 

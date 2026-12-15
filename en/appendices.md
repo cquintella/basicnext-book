@@ -2,7 +2,7 @@
 
 [← Previous: Native Libraries](18_native_libraries.md) · [Contents](toc.md)
 
-The appendices are reference material, lettered A to N. Appendices B, C, and D are short and live on this page; every other appendix has a page of its own. Links to the normative files of the Basic Next repository are pinned to the `v0.6.10` tag, except the contracts that arrived with 0.6.11.
+The appendices are reference material, lettered A to N. Appendices B, C, and D are short and live on this page; every other appendix has a page of its own. Links to the normative files of the Basic Next repository are pinned to the `v0.7.4` tag.
 
 | Appendix | Subject | Page |
 | --- | --- | --- |
@@ -25,11 +25,11 @@ Appendix A keeps the file name `21_keywords.md` because the Vim and VS Code exte
 
 ## Appendix A: Keywords
 
-The reading manual is [Appendix A](21_keywords.md). A pair the grammar writes together, such as `END FUNCTION` or `END FOR`, is one entry. The normative registry is [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/keywords.md).
+The reading manual is [Appendix A](21_keywords.md). A pair the grammar writes together, such as `END FUNCTION` or `END FOR`, is one entry. The normative registry is [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/keywords.md).
 
 ## Appendix B: Language Diagnostics
 
-A diagnostic either rejects the source before it runs, or stops a running program with a clear runtime failure. Each code below is introduced in the chapter listed, with the rule it enforces and an example of the message. The normative definitions are in the [0.6 language specification](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/0.6.md) and the manuals [`bni(1)`](https://github.com/cquintella/BasicNext/blob/v0.6.10/man/bni.1) and [`bnc(1)`](https://github.com/cquintella/BasicNext/blob/v0.6.10/man/bnc.1).
+A diagnostic either rejects the source before it runs, or stops a running program with a clear runtime failure. Each code below is introduced in the chapter listed, with the rule it enforces and an example of the message. The normative definitions are in the [0.7 language specification](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/0.7.md) and the manuals [`bni(1)`](https://github.com/cquintella/BasicNext/blob/v0.7.4/man/bni.1) and [`bnc(1)`](https://github.com/cquintella/BasicNext/blob/v0.7.4/man/bnc.1).
 
 ### Reported before the program runs
 
@@ -73,6 +73,7 @@ A diagnostic either rejects the source before it runs, or stops a running progra
 | `POINTER_LENGTH_MISMATCH` | An opaque pointer is restored to a fixed length that differs. | [Chapter 10](10_memory.md) |
 | `INVALID_DATE`, `INVALID_TIME`, `INVALID_TIMEZONE`, `PARSE_ERROR` | Temporal text does not match its standard form. | [Chapter 11](11_standard_library.md) |
 | `HOST_CAPABILITY_UNAVAILABLE` | The host refuses a capability, or an operation needs a terminal it does not have. | [Chapter 12](12_host.md) |
+| `OUT_OF_RANGE` | A `HOST.Console` colour argument exceeds `0x00FFFFFF`. | [Chapter 12](12_host.md) |
 | `CONFIG_INVALID` | The HOST configuration or a policy setting holds a value the runtime rejects before `Start`. | [Chapter 12](12_host.md), [Chapter 18](18_native_libraries.md) |
 | `LIBRARY_LOAD_REFUSED` | A required native provider shared object fails authorization, ABI, interface-hash, or symbol verification before `Start`. | [Chapter 18](18_native_libraries.md) |
 
@@ -82,13 +83,13 @@ Failures of library and host operations — a missing file, a refused connection
 
 The grammar of Basic Next is defined in Extended Backus-Naur Form. The EBNF defines which programs parse; semantic rules, such as return analysis, are enforced by the compiler and stated in the specification.
 
-* [`0.6.ebnf`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/0.6.ebnf) — grammar
-* [`0.6.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/0.6.md) — semantics
-* [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/keywords.md) — reserved words
+* [`0.7.ebnf`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/0.7.ebnf) — grammar
+* [`0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/0.7.md) — semantics
+* [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/keywords.md) — reserved words
 
 ## Appendix D: `bni` and `bnc`
 
-`bni` checks and interprets a program; `bnc` compiles it to a native binary; `bnr` is the interactive read-eval-print loop. Their manuals are [`bni(1)`](https://github.com/cquintella/BasicNext/blob/v0.6.10/man/bni.1) and [`bnc(1)`](https://github.com/cquintella/BasicNext/blob/v0.6.10/man/bnc.1). [Chapter 1](01_getting_started.md) introduces the commands; installation, documentation, and releases are at [http://basicnext.org](http://basicnext.org) and in the project [`README.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/README.md).
+`bni` checks and interprets a program; `bnc` compiles it to a native binary; `bnr` is the interactive read-eval-print loop. Their manuals are [`bni(1)`](https://github.com/cquintella/BasicNext/blob/v0.7.4/man/bni.1) and [`bnc(1)`](https://github.com/cquintella/BasicNext/blob/v0.7.4/man/bnc.1). [Chapter 1](01_getting_started.md) introduces the commands; installation, documentation, and releases are at [http://basicnext.org](http://basicnext.org) and in the project [`README.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/README.md).
 
 ---
 

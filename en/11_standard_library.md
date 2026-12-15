@@ -12,6 +12,8 @@ A *library* is a collection of declarations written once and reused by many prog
 
 The mathematics standard library is the `BNMath` module. Every use requires an import; the alias is used for member calls.
 
+See the [BNMath contract](https://github.com/cquintella/bnstd/blob/65788d37594c15264e1c07fd48f88b0a341b5709/language/0.7/bnmath.md) for the full API.
+
 ```basic
 IMPORT BNMath AS Math
 LET root AS FLOAT = Math.SQRT(9.0)
@@ -24,7 +26,6 @@ LET lower AS FLOAT = Math.FLOOR(3.9)
 The available surface includes:
 - Mathematical and exponential functions: `ABS`, `MIN`, `MAX`, `SIGN`, `FLOOR`, `CEIL`, `TRUNC`, `ROUND`, `SQRT`, `HYPOT`, `FMA`, `EXP`, `LOG`, `LOG10`, `LOG2`, `POW`.
 - Trigonometry: `SIN`, `COS`, `TAN`, `ASIN`, `ACOS`, `ATAN`, `ATAN2`.
-- Text parsing: `VAL(text AS STRING) AS FLOAT`.
 - Descriptive statistics: `MEAN`, `MEDIAN`, `MODE`, `STDEV`, `VARIANCE`, `RANGE`, `QUARTILE1`, `QUARTILE3`, the population forms `PVariance` and `PStdev` (divisor `n` instead of `n − 1`), `Quantile(values, p)` (R type 7), the shape measures `Skewness`, `Kurtosis` (excess), `PSkewness` and `PKurtosis`, and `Covariance(x, y)` and `Correlation(x, y)` of two vectors of the same length.
 - Algebraic reductions: `Sum`, `Product`, and `Dot`.
 - Student's t: `StudentT` (cumulative), `StudentTPvalue` (two-tailed), and `StudentTQuantile`.
@@ -126,25 +127,33 @@ Reading a bound from `BNMath` rather than writing the number keeps the meaning v
 
 ## `BNString`
 
-`BNString` is an external module that wraps the primary `STRING` value in the ARC-managed `S.String` object. Import it explicitly when you need fluent string operations:
+`BNString` is an external module backed by an isolated native ABI provider (`HOST.NativeHandle`) that wraps the primary `STRING` value in the ARC-managed `S.String` object. Import it explicitly when you need fluent string operations, tokenization, or strict decimal literal parsing:
 
 ```basic
 IMPORT BNString AS S
 
-LET text AS S.String = NEW S.String("  Olá,BN  ")
-LET clean AS S.String = text.Trim()
-PRINT clean.LowCaps().ToString()
-PRINT clean.Contains("BN")
+FUNCTION Start() AS VOID
+    LET text AS S.String = NEW S.String("  Olá,BN  ")
+    LET clean AS S.String = text.Trim()
+    PRINT clean.ToLower().ToString()      // olá,bn
+    PRINT S.ToUpper("água")              // ÁGUA
+    PRINT clean.Contains("BN")            // TRUE
 
-LET words AS S.Tokenizer OR NULL = clean.Tokenizer(",")
-IF words IS S.Tokenizer THEN
-    PRINT words.Next()
-END IF
+    LET parsed AS INTEGER OR INT64 OR FLOAT OR NA = S.ToNumber("10.0")
+    IF parsed IS FLOAT THEN
+        PRINT "parsed:", parsed           // parsed: 10.0
+    END IF
+
+    LET words AS S.Tokenizer OR NULL = clean.Tokenizer(",")
+    IF words IS S.Tokenizer THEN
+        PRINT words.Next()                // Olá
+    END IF
+END FUNCTION
 ```
 
-`Len`/`Length` report Unicode scalar values, `LowCaps` and `HiCaps` perform Unicode-aware case conversion, and `Tokenizer` walks separator-delimited tokens. `S.String` instances follow the same ARC rules as other class objects: strong bindings retain them, scope exit releases them, and weak bindings become `NULL` when the last strong reference is gone. See the full API in [`language/0.6/bnstring.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/bnstring.md) and the runnable [`bnstring_tour.bn`](https://github.com/cquintella/BasicNext/blob/v0.6.10/examples/bnstring_tour.bn).
+`Len`/`Length` report Unicode scalar values, `ToLower` and `ToUpper` perform Unicode-aware case conversion (the module functions `S.ToLower(text)` and `S.ToUpper(text)` do the same on a plain `STRING`), `Trim` removes surrounding ASCII whitespace, and `Tokenizer` walks separator-delimited tokens (returning `NULL` when the separator is empty). `S.ToNumber(text)` and `s.ToNumber()` parse a strict decimal numeric literal without auto-trimming and return `INTEGER` when it fits 32-bit signed integers, `INT64` for larger 64-bit integers, `FLOAT` for literals with a decimal point or exponent, or `NA` otherwise; call `s.Trim().ToNumber()` when surrounding whitespace should be ignored. Operations that would produce a string larger than the 16 MiB host string limit stop with `ALLOCATION_TOO_LARGE`. `S.String` and `S.Tokenizer` instances follow the same ARC rules as other class objects: strong bindings retain them, scope exit releases them, and weak bindings become `NULL` when the last strong reference is gone. See the full API in [`language/0.7/bnstring.md`](https://github.com/cquintella/bnstd/blob/65788d37594c15264e1c07fd48f88b0a341b5709/language/0.7/bnstring.md) and the runnable [`bnstring_tour.bn`](https://github.com/cquintella/BasicNext/blob/v0.7.4/examples/bnstring_tour.bn).
 
-Note the test on `words`. `Tokenizer` returns `S.Tokenizer OR NULL`, and `IS` names the member being tested; there is no `IS NOT` form, so the code asks for the member it wants to use.
+Note the test on `words`. `Tokenizer` returns `S.Tokenizer OR NULL`, and `IS` names the member being tested; there is no `IS NOT` form, so the code asks for the member it wants to use. Classic prefix parsing (`VAL`) and numeric formatting (`STR`) live in the language core and need no import ([chapter 3](03_operators_and_conversions.md)).
 
 ## `BNPallet`
 
@@ -163,7 +172,7 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-The value is an opaque number, not a colour object; extracting the channels is ordinary bitwise arithmetic. Because the members are constants, a colour can be used anywhere a `UINT32` literal can, and a misspelled name is a compile-time error rather than a wrong colour at run time.
+The value is an opaque number, not a colour object; extracting the channels is ordinary bitwise arithmetic. Because the members are constants, a colour can be used anywhere a `UINT32` literal can, including the colour methods of `HOST.Console` ([chapter 12](12_host.md#hostconsole)), and a misspelled name is a compile-time error rather than a wrong colour at run time. `BNGraphics` also re-exports `BNPallet` under its `Color` namespace (`Graphics.Color.SKYBLUE`), while programs that only need named colours import `BNPallet` directly.
 
 ## Dates and Times
 
@@ -193,7 +202,7 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-`Date.Parse`, `Time.Parse`, `TimeZone.Parse`, and `Timestamp.Parse` stop the program with `INVALID_DATE`, `INVALID_TIME`, `INVALID_TIMEZONE`, or `PARSE_ERROR` when the text is invalid. `Timestamp.Format` writes RFC 3339 in UTC; `Timestamp.AtZone` writes the local time of a zone with its offset; `Timestamp.FromLocal` goes the other way. `TimeZone.Offset` and `TimeZone.IsDST` answer the zone's rules at an instant, daylight saving time included. These functions need no import. The UTC calendar helpers (`TODATE`, `TOTIME`, `TOHOUR`, `TOWEEKDAY`) are in `BNMath`. The current time comes from `HOST.Clock` ([chapter 12](12_host.md)). The full contract is [`temporal.md`](https://github.com/cquintella/BasicNext/blob/v0.6.10/language/0.6/temporal.md).
+`Date.Parse`, `Time.Parse`, `TimeZone.Parse`, and `Timestamp.Parse` stop the program with `INVALID_DATE`, `INVALID_TIME`, `INVALID_TIMEZONE`, or `PARSE_ERROR` when the text is invalid. `Timestamp.Format` writes RFC 3339 in UTC; `Timestamp.AtZone` writes the local time of a zone with its offset; `Timestamp.FromLocal` goes the other way. `TimeZone.Offset` and `TimeZone.IsDST` answer the zone's rules at an instant, daylight saving time included. These functions need no import. The UTC calendar helpers (`TODATE`, `TOTIME`, `TOHOUR`, `TOWEEKDAY`) are in `BNMath`. The current time comes from `HOST.Clock` ([chapter 12](12_host.md)). The full contract is [`temporal.md`](https://github.com/cquintella/BasicNext/blob/v0.7.4/language/0.7/temporal.md).
 
 ## Other Modules
 
@@ -217,11 +226,12 @@ All of them follow the conventions of [Appendix E](appendix_e_external_modules.m
 | --- | --- |
 | `NUMERIC_OVERFLOW` | `Gcd` or `Lcm` produce a result that does not fit `INT64`. |
 | `VECTOR_LENGTH_MISMATCH` | `Dot` is called with two vectors of different length. |
+| `ALLOCATION_TOO_LARGE` | A `BNString` operation would produce a string exceeding the 16 MiB host string limit. |
 | `INVALID_DATE`, `INVALID_TIME`, `INVALID_TIMEZONE`, `PARSE_ERROR` | Temporal text does not match its standard form. |
 
 ## Summary
 
-The standard library consists of `BN*` modules, each imported with an alias and none available otherwise. `BNMath` provides IEEE 754 mathematics, descriptive statistics, sums and products, Student's t, the limits of the numeric types, and constants such as `Pi`, with results that are identical under the interpreter and the compiler. `BNString` wraps text in an object with operations for searching, trimming, case conversion, and tokenizing. `BNPallet` shows that a module may consist of constants alone. Dates and times have no literal form: they are built from their standard text forms, and every conversion between an instant and a local calendar value names its time zone explicitly. The remaining modules, from JSON to SQLite and cryptography, are documented in the appendices.
+The standard library consists of `BN*` modules, each imported with an alias and none available otherwise. `BNMath` provides IEEE 754 mathematics, descriptive statistics, sums and products, Student's t, the limits of the numeric types, and constants such as `Pi`, with results that are identical under the interpreter and the compiler. `BNString` wraps text in an object backed by the native library ABI with operations for searching, trimming, case conversion, strict numeric literal parsing (`ToNumber`), and tokenizing. `BNPallet` shows that a module may consist of constants alone. Dates and times have no literal form: they are built from their standard text forms, and every conversion between an instant and a local calendar value names its time zone explicitly. The remaining modules, from JSON to SQLite and cryptography, are documented in the appendices.
 
 The next chapter turns from libraries written in Basic Next to the capabilities that only the host can provide.
 

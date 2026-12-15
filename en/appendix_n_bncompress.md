@@ -10,7 +10,7 @@ Compression replaces repeated patterns in data with shorter references to an ear
 IMPORT BNCompress AS Compress
 ```
 
-The normative contract is [`language/0.6/bncompress.md`](https://github.com/cquintella/BasicNext/blob/v0.6.11/language/0.6/bncompress.md). The algorithms are one Rust library that both `bni` and `bnc` call, so an interpreted and a compiled program produce the same bytes.
+The normative contract is [`language/0.7/bncompress.md`](https://github.com/cquintella/bnstd/blob/65788d37594c15264e1c07fd48f88b0a341b5709/language/0.7/bncompress.md). The algorithms are one Rust library that both `bni` and `bnc` call, so an interpreted and a compiled program produce the same bytes.
 
 ## Compressing in memory
 

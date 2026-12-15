@@ -200,7 +200,7 @@ Every design above has a price. The main ones:
 
 ## Summary
 
-A Basic Next program goes through one front end into a validated intermediate representation, which the interpreter (`bni`, `bnr`) executes and the compiler (`bnc`) translates into LLVM and links with the native runtime. Each capability and library has one core used by both backends, with thin adapters around it, and the test suite requires the two backends to agree. The toolchain treats input and program text as hostile: capabilities are imported explicitly, an execution policy can narrow them, failures are values, handles are generation-checked, memory is reference counted, network access is narrow, resources are bounded, and unsafe code is confined and justified. Each of these choices trades some speed or convenience for predictability, and the trade-offs are listed so that they can be weighed rather than discovered.
+A Basic Next program goes through one front end into a validated intermediate representation, which the interpreter (`bni`, `bnr`) executes and the compiler (`bnc`) translates into LLVM and links with the native runtime. Each capability and library has one core used by both backends, with thin adapters around it, and the test suite requires the two backends to agree. The toolchain treats input and program text as hostile: capabilities are named where they are used, an execution policy can narrow them, failures are values, handles are generation-checked, memory is reference counted, network access is narrow, resources are bounded, and unsafe code is confined and justified. Each of these choices trades some speed or convenience for predictability, and the trade-offs are listed so that they can be weighed rather than discovered.
 
 ## References
 

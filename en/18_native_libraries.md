@@ -62,15 +62,8 @@ error[INVALID_NATIVE_DECLARATION]: Invalid native declaration: bodyless declarat
 
 In modular design, an *opaque handle* hides the internal representation of a resource behind an abstract type so callers can hold references to it and invoke its operations without depending on its memory layout (Parnas, 1972). Operating systems use file descriptors for the same reason, and native libraries use opaque handles for database connections, cipher states, or native counters.
 
-Basic Next expresses an opaque native handle class by extending `HOST.NativeHandle`. Like `HOST.Config` and `HOST.FileSystem` (chapter 12), `HOST.NativeHandle` must be imported explicitly before a module names it:
+Basic Next expresses an opaque native handle class by extending `HOST.NativeHandle`. Like every capability ([chapter 12](12_host.md)), it needs no import:
 
-```basic
-IMPORT HOST.NativeHandle AS NativeHandle
-```
-
-Once imported, a class may write either the import alias (`EXTENDS NativeHandle`) or the qualified name (`EXTENDS HOST.NativeHandle`). Writing `EXTENDS HOST.NativeHandle` without the `IMPORT` is a static error:
-
-<!-- bn-check: expect-error -->
 ```basic
 EXPORT CLASS Counter EXTENDS HOST.NativeHandle
     PUBLIC FUNCTION Value() AS INT64
@@ -80,12 +73,7 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-```text
-error[NAME_NOT_FOUND]: Undefined name: Name 'HOST.NativeHandle' was not found in the imports of this module (add IMPORT HOST.NativeHandle AS NativeHandle).
-  |
-1 | EXPORT CLASS Counter EXTENDS HOST.NativeHandle
-  |                              ^ unknown name
-```
+With `IMPORT HOST.NativeHandle AS NativeHandle`, a class may write the alias instead, `EXTENDS NativeHandle`; both name the same base class.
 
 Because the state of a native handle belongs to the native provider rather than to Basic Next's object layout, `HOST.NativeHandle` imposes a small set of structural rules:
 

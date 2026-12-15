@@ -1,8 +1,12 @@
 # The Basic Next Programming Language
 
+(Carlos Alvaro Quintella)
+
 Official website: [http://basicnext.org](http://basicnext.org)
 
-This edition teaches the 0.7 line of Basic Next and is checked against the 0.7.0 toolchain.
+Basic Next was created in August 2026, with its first version released in September 2026. After version 0.4, the language and its toolchain began to be developed through agentic programming.
+
+This edition teaches the 0.7 line of Basic Next and is checked against the 0.7.4 toolchain.
 
 ## [Preface](00_preface.md)
 - The Problem the Language Addresses
