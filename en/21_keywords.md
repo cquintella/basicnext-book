@@ -2,7 +2,7 @@
 
 [← Previous: Appendices](appendices.md) · [Contents](toc.md)
 
-This appendix is the reading manual for every reserved word. A command entry opens with the form you write, then says what that form does. Words that are not commands state only their role. The normative registry, including which spellings exist and which diagnostic a collision produces, is [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.7.5/language/0.7/keywords.md). Grammar is [`0.7.ebnf`](https://github.com/cquintella/BasicNext/blob/v0.7.5/language/0.7/0.7.ebnf); behaviour is [`0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.5/language/0.7/0.7.md).
+This appendix is the reading manual for every reserved word. A command entry opens with the form you write, then says what that form does. Words that are not commands state only their role. The normative registry, including which spellings exist and which diagnostic a collision produces, is [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/keywords.md). Grammar is [`0.7.ebnf`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/0.7.ebnf); behaviour is [`0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/0.7.md).
 
 In a form, a word in uppercase is written as shown. A lowercase word is a placeholder you replace. Square brackets mark an optional part. An ellipsis repeats the preceding part. A form is the shape of the command, not a whole program.
 
