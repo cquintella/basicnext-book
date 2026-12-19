@@ -389,12 +389,12 @@ Below the two layers sits the raw API, for protocols that fix the algorithm, the
 IMPORT BNCrypto AS Crypto
 
 FUNCTION Start() AS VOID
-    LET key AS Crypto.Key OR Error = Crypto.GenerateKey(Crypto.ALG_AES_GCM_256)
+    LET key AS Crypto.Key OR Error = Crypto.GenerateKey(Crypto.Alg.AES_256_GCM)
     IF key IS Error THEN
         RETURN
     END IF
     PRINT key.Length(), key.Algorithm()
-    LET short AS Crypto.Key OR Error = Crypto.ImportKey(Crypto.FromText("short"), Crypto.ALG_AES_GCM_256)
+    LET short AS Crypto.Key OR Error = Crypto.ImportKey(Crypto.FromText("short"), Crypto.Alg.AES_256_GCM)
     IF short IS Error THEN
         PRINT short.Code
     END IF
@@ -402,11 +402,11 @@ END FUNCTION
 ```
 
 ```
-32 1
+32 20
 1
 ```
 
-`ALG_AES_GCM_256` is the constant `1` and its keys are 32 bytes; a key of another length is `INVALID_ARGUMENT`, not a padded guess.
+A key carries the `Alg` code of its algorithm: `Alg.AES_256_GCM` is `20` and its keys are 32 bytes; a key of another length is `INVALID_ARGUMENT`, not a padded guess.
 
 ### Encrypting with an explicit nonce
 
@@ -417,7 +417,7 @@ IMPORT BNCrypto AS Crypto
 
 FUNCTION Start() AS VOID
     LET material AS Crypto.Bytes = Crypto.FromText("0123456789abcdef0123456789abcdef")
-    LET key AS Crypto.Key OR Error = Crypto.ImportKey(material, Crypto.ALG_AES_GCM_256)
+    LET key AS Crypto.Key OR Error = Crypto.ImportKey(material, Crypto.Alg.AES_256_GCM)
     RELEASE material
     IF key IS Error THEN
         PRINT "wrong key length"
@@ -466,7 +466,7 @@ BN has no tuple, so the members that produce two values hand back one buffer wit
 IMPORT BNCrypto AS Crypto
 
 FUNCTION Start() AS VOID
-    LET seed AS Crypto.Key OR Error = Crypto.GenerateKey(Crypto.ALG_ML_KEM_768)
+    LET seed AS Crypto.Key OR Error = Crypto.GenerateKey(Crypto.Alg.ML_KEM_768)
     IF seed IS Error THEN
         RETURN
     END IF
@@ -479,7 +479,7 @@ FUNCTION Start() AS VOID
     IF publicKey IS Error OR privatePart IS Error THEN
         RETURN
     END IF
-    LET privateKey AS Crypto.Key OR Error = Crypto.ImportKey(privatePart, Crypto.ALG_ML_KEM_768)
+    LET privateKey AS Crypto.Key OR Error = Crypto.ImportKey(privatePart, Crypto.Alg.ML_KEM_768)
     LET sent AS Crypto.Bytes OR Error = Crypto.MlKemEncapsulate(publicKey)    // ciphertext || sharedSecret
     IF privateKey IS Error OR sent IS Error THEN
         RETURN
