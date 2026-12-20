@@ -83,6 +83,7 @@ This edition teaches the 0.7 line of Basic Next and is checked against the 0.7.6
 - Testing and Narrowing with `IS`
 - Reading Input
 - Errors
+  - Constructing an Error
 
 ### 8. [Modules](08_modules.md)
 - Modules and Information Hiding

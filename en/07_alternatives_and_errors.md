@@ -226,16 +226,43 @@ END FUNCTION
 
 After the guard, `code` is an `INTEGER`, so `code - 48` is accepted. In the error branch, `RETURN code` hands the same `Error` to the caller; the return type `INTEGER OR Error` says that it may.
 
-An `Error` carries four read-only fields:
+An `Error` carries five read-only fields.
 
 | Field | Type | Contents |
 | --- | --- | --- |
+| `Domain` | `STRING` | The owner of the code table, such as `CORE.String` or `HOST.FileSystem`. |
 | `Code` | `INTEGER` | A constant published by the module or capability that owns the operation, such as `FS.NOT_FOUND`. |
 | `Operation` | `STRING` | The name of the operation that failed. |
 | `Message` | `STRING` | What failed. |
 | `Cause` | `STRING` | Why it failed: the rule, the policy, or the operating-system error. |
 
-A program receives an `Error` but never constructs one: there is no `NEW Error`, and a class cannot extend it. For the same reason an `Error` has no default value, and a binding of type `Error` needs an initializer that is an `Error` the program received. Compare an error's `Code` with the constants of its module rather than with a number; the constants are listed with each capability in Part IV and in the appendices.
+### Constructing an Error
+
+The first version of `DigitValue` accepts any first character. A function can report a failure of its own with `NEW Error`. This version checks whether the first character is an ASCII digit. It still forwards the original error if the string is empty.
+
+```basic
+FUNCTION DigitValue(text AS STRING) AS INTEGER OR Error
+    LET code AS INTEGER OR Error = ASC(text)
+    IF code IS Error THEN
+        RETURN code
+    END IF
+    IF code < 48 OR code > 57 THEN
+        RETURN NEW Error("Digits", 1, "Digits.DigitValue", "Invalid digit", "Expected 0 through 9")
+    END IF
+    RETURN code - 48
+END FUNCTION
+
+FUNCTION Start() AS VOID
+    LET result AS INTEGER OR Error = DigitValue("A")
+    IF result IS Error THEN
+        PRINT result.Domain, result.Code, result.Message
+    END IF
+END FUNCTION
+```
+
+The program prints `Digits 1 Invalid digit`. With an empty string the caller receives an error from `CORE.String`, also with code 1. The pair of `Domain` and `Code` distinguishes these failures. Within a module, compare the code with the constants the module publishes.
+
+The arguments follow the field order in the table. A nonpositive code or an empty text argument stops execution with `INVALID_ERROR_ARGUMENT`. An `Error` has no default value. Initialize each binding with an error you construct or receive. A class cannot extend `Error`.
 
 ### Producing Control Characters
 
