@@ -264,6 +264,8 @@ The program prints `Digits 1 Invalid digit`. With an empty string the caller rec
 
 The arguments follow the field order in the table. A nonpositive code or an empty text argument stops execution with `INVALID_ERROR_ARGUMENT`. An `Error` has no default value. Initialize each binding with an error you construct or receive. A class cannot extend `Error`.
 
+A class that transfers a value can store whether the value is still usable in a field shared by its aliases. An operation checks that field with `RequireLive`. A false value stops execution with `USE_AFTER_RELEASE`. A true value lets the call continue.
+
 ### Producing Control Characters
 
 `CHAR(code)` returns `STRING OR Error`, which matters in practice: there is no `\n` or `\t` escape in a string literal, so a newline or a tab is produced with `CHAR` and narrowed before use:
