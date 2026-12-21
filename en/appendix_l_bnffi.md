@@ -165,6 +165,19 @@ The explicit options come first so that you, not the machine's configuration, de
 
 Compilation with `--sandbox` restricts access to unverified external foreign code.
 
+### BNFfi Versus Native Modules
+
+Do not confuse `BNFfi` with the native modules of [Chapter 18](18_native_libraries.md). They solve different problems, and they make different promises:
+
+| | Native module (Chapter 18) | `BNFfi` |
+| --- | --- | --- |
+| Interface | declared in a `.bn` file, checked against the library by an interface hash | described at run time by `C.Args` and a result object; nothing is checked |
+| Loading | only from the native home and `host.libraries.native_roots`; `BN_LIBRARY_PATH` is refused | `--ffi-path`, then `BN_LIBRARY_PATH`, then the system paths |
+| Failures | a status that is never data, an `Error` or a stop at the call | whatever the C function does |
+| Access to the system | through the host table, held to the program's capability ceiling | direct: the C code does not go through the host table, so `HOST` policies do not confine it |
+
+In short, a native module is a contract checked by the toolchain, and `BNFfi` is a direct call with no contract at all. Use `BNFfi` to experiment with a C library, or for a quick one-off call. When the code will live for a long time or run on other people's machines, write a native module instead: the binding descriptor, the interface hash, and the capability ceiling exist precisely to make that safe.
+
 ---
 
 [Next: Appendix M: BNDispatch →](appendix_m_bndispatch.md)

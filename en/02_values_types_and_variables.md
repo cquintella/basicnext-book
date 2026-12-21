@@ -106,14 +106,14 @@ Names deserve some thought, because nothing else in the program can recover mean
 
 Variable and constant names are *identifiers*. An identifier begins with an ASCII letter or an underscore (`_`), followed by any mix of ASCII letters, digits, and underscores. Identifiers are case-sensitive: `totalScore` and `TotalScore` are two different bindings.
 
-Only the exact uppercase spelling of a reserved word is a keyword, and a keyword cannot stand where a name belongs. Other spellings are where the specification and the toolchain part ways. The specification reserves every case variation of a reserved word, so `for`, `For`, `while`, `let`, or `string` should be rejected with `RESERVED_IDENTIFIER`. The current toolchain (0.7.6) does not yet perform that check, and both of the following compile and run:
+Only the exact uppercase spelling of a reserved word is reserved, and a keyword cannot stand where a name belongs. Any other spelling is an ordinary identifier, so both of these are valid:
 
 ```basic
-LET for AS INTEGER = 0       // Accepted by 0.7.6; reserved by the specification
-LET string AS STRING = "ok"  // Accepted by 0.7.6; reserved by the specification
+LET for AS INTEGER = 0       // valid: only FOR is reserved
+LET string AS STRING = "ok"  // valid: only STRING is reserved
 ```
 
-Follow the rule anyway. A name that differs from a keyword only in case makes the reader look twice at every use, and it will stop compiling as soon as the toolchain enforces what the specification already says.
+An earlier version of the specification reserved every case variation (`for`, `For`, `fOR`) under the diagnostic `RESERVED_IDENTIFIER`. That rule was never implemented and has been withdrawn, because it would have outlawed perfectly good names that the standard library itself uses, such as `New`, `Release`, and `String`. Still, valid is not the same as wise. A variable called `for` makes the reader look twice at every use, so prefer a name that says what the value means.
 
 ## Constants
 

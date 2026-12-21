@@ -73,7 +73,8 @@ Each code below lists the chapter that introduces it, where you will find the ru
 | `DIVISION_BY_ZERO` | The divisor of `/`, `DIV`, or `%` is zero. | [Chapter 3](03_operators_and_conversions.md) |
 | `INVALID_NUMERIC_CONVERSION` | `NAN` or an infinity is converted to an integer type. | [Chapter 3](03_operators_and_conversions.md) |
 | `STATIC_INITIALIZATION_CYCLE` | A static field's initialization re-enters itself. | [Chapter 9](09_classes_and_interfaces.md) |
-| `USE_AFTER_RELEASE` | A binding is used after `RELEASE`. | [Chapter 10](10_memory.md) |
+| `USE_AFTER_RELEASE` | A binding is used after `RELEASE`, or `RequireLive(FALSE)` is called on an object that has given its contents away. | [Chapter 10](10_memory.md), [Chapter 7](07_alternatives_and_errors.md) |
+| `INVALID_ERROR_ARGUMENT` | `NEW Error` receives a code that is not positive, or an empty string. | [Chapter 7](07_alternatives_and_errors.md) |
 | `DOUBLE_RELEASE` | A binding is released twice. | [Chapter 10](10_memory.md) |
 | `NULL_POINTER_ACCESS` | A pointer that holds no region is read or written. | [Chapter 10](10_memory.md) |
 | `POINTER_TYPE_MISMATCH` | An opaque pointer is restored to an incompatible element type. | [Chapter 10](10_memory.md) |
@@ -82,6 +83,7 @@ Each code below lists the chapter that introduces it, where you will find the ru
 | `HOST_CAPABILITY_UNAVAILABLE` | The host refuses a capability, or an operation needs a terminal it does not have. | [Chapter 12](12_host.md) |
 | `OUT_OF_RANGE` | A `HOST.Console` colour argument exceeds `0x00FFFFFF`. | [Chapter 12](12_host.md) |
 | `CONFIG_INVALID` | The HOST configuration or a policy setting holds a value the runtime rejects before `Start`. | [Chapter 12](12_host.md), [Chapter 18](18_native_libraries.md) |
+| `LIBRARY_CONTRACT_BROKEN` | A native member fails in a way its declaration does not allow, so the program stops at the call. | [Chapter 18](18_native_libraries.md) |
 | `LIBRARY_LOAD_REFUSED` | A required native provider shared object fails authorization, ABI, interface-hash, or symbol verification before `Start`. | [Chapter 18](18_native_libraries.md) |
 
 Notice what is *not* in these tables. Failures of library and host operations, such as a missing file, a refused connection, or a timeout, are not diagnostics. They are a normal part of a program's life, so they are returned as `Error` values for the program to handle ([chapter 7](07_alternatives_and_errors.md#errors)). Diagnostics are for mistakes in the program itself.

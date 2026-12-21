@@ -89,7 +89,7 @@ A task runs on its own copy of the module and shares nothing with the code that 
 
 ## Errors
 
-When something goes wrong, test the `Code` of the `Error`. It is one of these constants of the module (`Dispatch.TIMEOUT` under `IMPORT BNDispatch AS Dispatch`). `Operation` names the member (`BNDispatch.Semaphore.Release`).
+When `AWAIT` itself fails, the error has `Domain` `CORE.Task`, with `TIMEOUT` (2), `TASK_FAILED` (6) or `STOPPED` (9), as [chapter 15](15_concurrency.md#when-a-task-fails) explains. Every other `BNDispatch` failure has its own codes. When something goes wrong, test the `Code` of the `Error`. It is one of these constants of the module (`Dispatch.TIMEOUT` under `IMPORT BNDispatch AS Dispatch`). `Operation` names the member (`BNDispatch.Semaphore.Release`).
 
 | Constant | Value | When |
 | --- | ---: | --- |

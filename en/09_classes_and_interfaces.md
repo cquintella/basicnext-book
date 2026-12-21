@@ -323,7 +323,7 @@ In both cases, the code would compile in many other languages and simply behave 
 
 `STATIC` methods belong to the class, not to an object, so they are never dispatched dynamically.
 
-What about the opposite of an upcast, getting a `Rectangle` back from a variable declared as `Shape`? This *downcast* is specified by the language but is not yet available in the current toolchain. If a program needs to tell kinds of object apart, it should give the base class a method that answers the question. Often that is the better design anyway: instead of asking "what kind of object are you?" and acting on the answer, ask the object to do the work itself.
+What about the opposite of an upcast, getting a `Rectangle` back from a variable declared as `Shape`? This *downcast* is deferred: it is not part of the current language. If a program needs to tell kinds of object apart, it should give the base class a method that answers the question. Often that is the better design anyway: instead of asking "what kind of object are you?" and acting on the answer, ask the object to do the work itself.
 
 ## Interfaces
 

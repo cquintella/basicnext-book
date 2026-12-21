@@ -314,7 +314,7 @@ One tool from the second group is worth mentioning here. Some classes hand their
 
 ### Producing Control Characters
 
-`CHAR(code)`, which turns a character code into a one-character string, also returns `STRING OR Error`, because not every number is a valid character code. This matters more than you might expect. Basic Next string literals have no escape sequences like `\n` or `\t`, so to get a newline or a tab, you use `CHAR` and narrow the result:
+`CHAR(code)`, which turns a character code into a one-character string, also returns `STRING OR Error`, because not every number is a valid character code. Its error has `Domain` `CORE.String` and `Code` 2, while the `ASC` error for an empty string has `Code` 1. (Earlier versions used code 1 for both, so older code that checks a failed `CHAR` for code 1 should now check for 2.) This matters more than you might expect. Basic Next string literals have no escape sequences like `\n` or `\t`, so to get a newline or a tab, you use `CHAR` and narrow the result:
 
 ```basic
 FUNCTION Start() AS VOID

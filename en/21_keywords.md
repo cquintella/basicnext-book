@@ -17,10 +17,10 @@ A form is the shape of the command, not a whole program.
 
 When the grammar places two reserved words together, they form one construct and get one entry here. `END FUNCTION` closes a function; you should not read it as the entry for `END` followed by the entry for `FUNCTION`. The same rule covers `END IF`, `END FOR`, `END WHILE`, `END REPEAT`, `END CLASS`, `END STRUCT`, `END INTERFACE`, `ELSE IF`, `FOR EACH`, `EXIT FOR`, `EXIT WHILE`, `EXIT REPEAT`, `CONTINUE FOR`, `CONTINUE WHILE`, `CONTINUE REPEAT`, `POINTER TO`, `ASYNC FUNCTION`, `FUNCTION CONSTRUCTOR`, `FUNCTION DESTRUCTOR`, `EXPORT IMPORT`, and `AS WEAK`. Each half stays reserved, so neither word can be a name.
 
-A keyword in a program is written in uppercase: `FOR`, `IF`, `WHILE`. The specification also reserves the same letters in any other ASCII case (`for`, `For`, `fOR`). Such a *reserved identifier* may not name a binding, a constant, a function, a class, a struct, an interface, or a member, and the specification gives that collision the diagnostic `RESERVED_IDENTIFIER`. The current toolchain (0.7.6) does not yet enforce this: `LET for AS INTEGER = 1` still compiles. Avoid such names by convention.
+A keyword in a program is written in uppercase: `FOR`, `IF`, `WHILE`. Only that exact uppercase spelling is reserved. The same letters in any other case (`for`, `For`, `fOR`) form an ordinary identifier, and the standard library declares several such names itself (`New`, `Release`, `String`). An earlier rule that reserved every spelling under `RESERVED_IDENTIFIER` was never implemented and has been withdrawn.
 
-> **Design note: why uppercase keywords, and why reserve every spelling?**
-> Uppercase keywords are part of BASIC's heritage, but they also do a job. When you scan a page, the structure (`IF`, `FOR`, `END IF`) stands out from your own names without any syntax colouring. Reserving every case of a keyword prevents a different kind of confusion: a variable called `for` or `End` would look like a keyword to a reader in a hurry, and in a language that cares about *readability first*, a name should never look like part of the grammar.
+> **Design note: why uppercase keywords, and why reserve only that spelling?**
+> Uppercase keywords are part of BASIC's heritage, but they also do a job. When you scan a page, the structure (`IF`, `FOR`, `END IF`) stands out from your own names without any syntax colouring. Reserving only the uppercase spelling keeps the rule simple, one spelling and one meaning, and leaves natural names such as `String` or `New` free for libraries. The convention does the rest: since your own names are written in camelCase or PascalCase, they never look like part of the grammar.
 
 Writing the uppercase keyword where a name belongs is a syntax error. `bni check` reports it before any other analysis:
 
@@ -629,7 +629,7 @@ These words create and end references. Memory is taught in [chapter 10](10_memor
 
 ### NEW
 
-`NEW Name(arguments)` allocates a class instance and runs its constructor. `NEW` also allocates a pointer region. Lifetime is ARC. Ordinary code drops a reference by leaving scope, by assigning over it, or by assigning `NULL` to a field.
+`NEW Name(arguments)` allocates a class instance and runs its constructor. `NEW Error(domain, code, operation, message, cause)` constructs an `Error` ([chapter 7](07_alternatives_and_errors.md)). `NEW` also allocates a pointer region. Lifetime is ARC. Ordinary code drops a reference by leaving scope, by assigning over it, or by assigning `NULL` to a field.
 
 ### RELEASE
 
@@ -707,7 +707,7 @@ A language reserves some words before it uses them, so that a future version can
 
 These are the codes named above, in the form `bni check` and `bni run` use.
 
-A keyword written where a name belongs is a syntax error, `E0100`, as in the `LET FOR` program at the top of this appendix. Any other letter case of a reserved word used as a name is specified as `RESERVED_IDENTIFIER`, but 0.6.10 accepts it.
+A keyword written where a name belongs is a syntax error, `E0100`, as in the `LET FOR` program at the top of this appendix. Any other letter case of a reserved word is an ordinary name and raises no diagnostic.
 
 A condition that is not `BOOLEAN`, a mix of signed and unsigned integers other than `BYTE` with a signed type, an integer mixed with a float, a constant or a `STEP 0` literal that does not fit, and a `SIZEOF` of a pointer, object, interface, `TIMEZONE`, function value, or alternative are `TYPE_MISMATCH`.
 
