@@ -2,7 +2,9 @@
 
 [← Previous: The HOST](12_host.md) · [Contents](toc.md)
 
-Files are reached through the `HOST.FileSystem` capability. Like every host operation, file access is synchronous and bounded: a call blocks until it completes or fails, and returns either the data or an `Error` ([chapter 7](07_alternatives_and_errors.md#errors)). Tabular files such as CSV have a module of their own, `BNData` ([Appendix I](appendix_i_bndata.md)).
+When a program ends, everything in its memory disappears. To keep data from one run to the next, such as a document, a saved game, or a log of what happened, a program must write it to a *file*. This chapter shows how.
+
+Files are reached through the `HOST.FileSystem` capability. Like every host operation, file access is *synchronous*: each call waits until it has finished or failed, and then returns either the data or an `Error` ([chapter 7](07_alternatives_and_errors.md#errors)). Tabular files, such as CSV spreadsheets, have a module of their own, `BNData` ([Appendix I](appendix_i_bndata.md)).
 
 ```basic
 IMPORT HOST.FileSystem AS FS
@@ -10,17 +12,40 @@ IMPORT HOST.FileSystem AS FS
 
 ## Files, Paths, and Streams
 
-A *file* is a named sequence of bytes kept by the operating system on persistent storage, so that it outlives the process that wrote it. A file is found by its *path*, the sequence of directory names leading to it, such as `data/readings.txt`; a path is *absolute* when it starts at the root of the file system and *relative* when it starts at the process's current directory.
+A *file* is a named sequence of bytes that the operating system keeps on permanent storage, such as a disk, so that it survives after the program that wrote it has ended.
 
-A program does not work on a file directly. It first *opens* it, asking the operating system for access in a given *mode* — to read, to write, or to append — and receives a *handle* through which the following operations go. Reading and writing then proceed as a *stream*: each operation continues from where the previous one stopped. Finally the program *closes* the handle. Closing is more than a formality. Operating systems and runtimes collect small writes in memory, in a *buffer*, and pass them to storage in larger blocks; closing *flushes* what remains in the buffer, and a failure at that moment, such as a full disk, can only be reported then.
+You find a file by its *path*: the chain of directory names that leads to it, such as `data/readings.txt`. A path is *absolute* when it starts at the root of the file system (`/home/ana/data/readings.txt`), and *relative* when it starts from the process's current directory (`data/readings.txt`).
 
-Every file is a sequence of bytes, but programs read them in two ways. A *text* file is interpreted as characters, encoded in some character encoding — in Basic Next always UTF-8, the encoding of Unicode that represents ASCII characters in one byte and every other character in two to four (Unicode Consortium, 2024) — and usually divided into lines. A *binary* file is taken as raw bytes, whose meaning is given by a format such as an image, an archive, or a database. The distinction is a matter of interpretation, not of storage, and a program must choose one interpretation for each open file.
+### Open, Use, Close
+
+A program does not work on a file directly. Working with a file always follows the same three steps, a pattern you will find in almost every programming language:
+
+1. **Open.** The program asks the operating system for access to the file in a given *mode*: to read, to write, or to append. If the request is granted, it gets back a *handle*, an object through which all further operations go.
+2. **Read or write.** These operations work as a *stream*: each one continues where the previous one stopped, like reading a book page by page.
+3. **Close.** The program tells the operating system it has finished.
+
+Closing is more important than it looks. Writing to a disk one small piece at a time would be very slow, so the system collects small writes in memory, in a *buffer*, and sends them to the disk in larger blocks. When you close a file, whatever is left in the buffer is finally written out; this is called *flushing*. If something goes wrong at that moment, for example the disk is full, closing is the only place the problem can be reported. A program that never closes its files, or that ignores the result of closing, may believe it saved data that never reached the disk.
+
+### Text and Binary
+
+Every file is just a sequence of bytes, but programs read them in two different ways.
+
+* A **text** file is read as *characters*, usually divided into lines. The bytes are turned into characters by a *character encoding*. In Basic Next the encoding is always UTF-8, the most widely used encoding of Unicode: plain ASCII characters take one byte each, and every other character takes two to four (Unicode Consortium, 2024).
+* A **binary** file is read as raw bytes. What the bytes mean is defined by a *format*: an image, a ZIP archive, a database.
+
+The difference is in how the program *interprets* the bytes, not in how they are stored. A program must choose one interpretation for each file it opens.
 
 ## Text Files
 
-`FS.Open(path, mode)` returns an `FS.File OR Error`. The mode is `FS.READ`, `FS.WRITE` (create or truncate), or `FS.APPEND` (write at the end, creating the file if needed). Close every file you open: `Close()` flushes the data and returns `VOID OR Error`, which is the only place a failed flush is reported. Text is UTF-8.
+`FS.Open(path, mode)` opens a file and returns an `FS.File OR Error`. There are three modes:
 
-Writing, appending, reading line by line until `EOF`, checking, and deleting:
+* `FS.READ`: read from the beginning.
+* `FS.WRITE`: create the file, or empty it if it already exists, and write from the beginning.
+* `FS.APPEND`: write at the end, creating the file if needed.
+
+Close every file you open. `Close()` flushes the data and returns `VOID OR Error`, and it is the only place a failed flush is reported.
+
+The program below writes a file, adds a line to it, reads it back line by line, checks that it exists, and deletes it:
 
 ```basic
 IMPORT HOST.FileSystem AS FS
@@ -109,13 +134,17 @@ exists before delete: TRUE
 exists after delete: FALSE
 ```
 
-`ReadLine()` returns `STRING OR EOF OR Error`, so the loop stops on `EOF` and reports a genuine failure separately. `ReadAll()` returns the rest of the file as one `STRING`.
+This program is long, and you may feel that much of it is error checking. That is true, and it is deliberate. Every one of those checks is a place where something in the real world can go wrong: the disk is full, the folder is read-only, another program deleted the file. In a language with exceptions, the code would look shorter, but the failures would still be there, just invisible. Here, each function either succeeds or hands its error up to `Start`, which decides what to tell the user. Notice how each helper ends with `RETURN file.Close()`: the result of closing becomes the result of the function, so a failed flush is never lost.
 
-`FS.Exists(path)` returns `BOOLEAN OR Error` and `FS.DeleteFile(path)` returns `VOID OR Error`; neither needs an open file. Because `Exists` returns an alternative, its result cannot be used directly as a condition: test `IS Error` first, as the example above does.
+Look at the type of `ReadLine()`: `STRING OR EOF OR Error`. Three possibilities, each handled separately. `EOF` is the normal end of the file, so the loop simply stops. `Error` is a real failure, so the function returns it. Only a `STRING` reaches the line that prints it. If you only want the whole file at once, `ReadAll()` returns the rest of it as one `STRING`.
+
+`FS.Exists(path)` returns `BOOLEAN OR Error`, and `FS.DeleteFile(path)` returns `VOID OR Error`. Neither needs an open file. Because `Exists` returns an alternative, you cannot use its result directly as a condition; test `IS Error` first.
 
 ## Binary Files
 
-A file is used either for text (`ReadLine`, `ReadAll`, `Write`, `WriteLine`) or for bytes (`ReadBytes`, `WriteBytes`), never both; the first successful call decides, and mixing the two on one open file returns an `Error`. Bytes live in a `POINTER TO BYTE[]` region:
+A file is used *either* for text (`ReadLine`, `ReadAll`, `Write`, `WriteLine`) *or* for bytes (`ReadBytes`, `WriteBytes`), never both. The first successful call decides, and mixing the two on one open file returns an `Error`. This prevents a classic bug: reading a binary file as text, which turns its bytes into garbage characters and corrupts it if you write it back.
+
+Bytes are held in a `POINTER TO BYTE[]` region ([chapter 10](10_memory.md#regions-and-pointers)):
 
 ```basic
 IMPORT HOST.FileSystem AS FS
@@ -162,11 +191,21 @@ END FUNCTION
 read 4 bytes: 66 78 0 6
 ```
 
-A region created with `NEW BYTE[n]` is the byte buffer ([chapter 10](10_memory.md#regions-and-pointers)). `ReadBytes` fills it and returns how many bytes it read, `EOF` at the end of the file, or an `Error`.
+The first two bytes, `0x42` and `0x4E`, are the ASCII codes for "B" and "N". Many binary formats begin with a few fixed bytes like these, called a *magic number*, so that a program can recognize the format; PNG files, for example, always begin with eight fixed bytes that include the letters "PNG".
+
+`ReadBytes` fills the buffer as far as it can and returns how many bytes it actually read, `EOF` at the end of the file, or an `Error`. The buffer here holds 16 bytes but the file has only 4, so `count` is 4. Always use the returned count, never the size of the buffer.
 
 ## Directories, Private Files, Copying and Moving
 
-A *directory* is a file-system entry that holds other entries, files or directories, under names; a path is the chain of directory names that leads to an entry. Every process has a *working directory*, the directory a relative path starts from. A *symbolic link* is an entry whose content is another path: the operating system usually follows it, so that opening the link opens whatever it points to. A link inside a directory a program trusts can therefore point anywhere, and a program that writes "into its own folder" can be made to write somewhere else (IEEE and The Open Group, 2024). Finally, every entry carries *permissions* that say who may read or change it; on Unix they are the read, write and execute bits for the owner, the owner's group, and everyone else.
+So far we have worked with single files. This section covers the structure around them.
+
+A *directory* (also called a *folder*) is an entry in the file system that holds other entries, files or directories, under names. Every process has a *working directory*: the directory that relative paths start from.
+
+Two more ideas are needed to understand the rules that follow.
+
+A **symbolic link** is an entry whose content is another path. The operating system usually follows it automatically, so opening the link opens whatever it points to. This is convenient, but it is also a well-known security trap. Suppose a program writes into a folder it trusts. If an attacker can place a link in that folder, named like a file the program will write, the program may end up overwriting a file somewhere else entirely, perhaps a system file (IEEE and The Open Group, 2024).
+
+**Permissions** say who may read or change each entry. On Unix systems they are the read, write, and execute rights for three groups: the owner, the owner's group, and everyone else.
 
 `HOST.FileSystem` works on directories and whole files with eight methods:
 
@@ -181,9 +220,25 @@ A *directory* is a file-system entry that holds other entries, files or director
 | `Copy(source, destination)` | Copies the bytes of one file into a new file. |
 | `Move(source, destination)` | Renames one entry on the same file system. |
 
-Three rules hold for all of them. None of them follows a symbolic link at the end of a path, so nothing is ever written through one: a link is not a directory, and an existing link is an existing name. None of them changes an existing entry when it creates one: `CreateDirectory`, `OpenNew` and `Copy` return an `Error` with `Code` `FS.ALREADY_EXISTS` instead. And what they create is *private*: on Unix a new directory gets mode `0700` and a new file `0600`, readable only by its owner, whatever the process's default mask is. `Copy` copies only the bytes, never the permissions or the owner of the source, so a copy cannot carry a program that runs with someone else's privileges. `Move` keeps the entry itself, with its permissions, and does not copy between file systems: across two disks it returns `FS.IO_FAILED`. On Windows a new entry takes the permissions of the folder that holds it, so it is private only where that folder is, as in the user's profile.
+Three safety rules apply to all of them:
 
-`OpenNew` is the way to create a file that must stay private, such as a key or a downloaded secret; `FS.Open` with `FS.WRITE` creates a file readable according to the process's defaults and truncates an existing one. The program below creates a directory and a private file, copies and moves it, and shows the refusals:
+1. **No symbolic link is followed** at the end of a path, so nothing is ever written *through* a link. A link is not a directory, and an existing link counts as an existing name.
+2. **Nothing existing is ever changed** when something is created. `CreateDirectory`, `OpenNew`, and `Copy` return an `Error` with `Code` `FS.ALREADY_EXISTS` instead of overwriting.
+3. **What is created is private.** On Unix, a new directory gets mode `0700` and a new file `0600`, meaning only the owner can read or change it, whatever the process's default settings say.
+
+> **Design note: why so cautious?**
+>
+> Most file APIs make the convenient thing easy and the safe thing possible. Basic Next tries to make the safe thing the default. Overwriting an existing file, following a link to an unexpected place, or creating a file that every user on the machine can read: each of these has been the root of real security holes, and each happens silently in most languages. Here, each one either cannot happen or must be asked for explicitly. If you really do want to replace a file, `FS.Open` with `FS.WRITE` is still there, and its name tells the reader what it does.
+
+A few more details:
+
+* `Copy` copies only the *bytes*, never the permissions or the owner of the source. This means a copy can never carry along special rights that the original had, such as permission to run with another user's privileges.
+* `Move` keeps the entry itself, permissions included, but it does not copy between different disks. Across two file systems, it returns `FS.IO_FAILED`.
+* On Windows, a new entry takes the permissions of the folder that contains it, so it is only private where that folder is, as in the user's own profile.
+
+`OpenNew` is the right way to create a file that must stay private, such as a key or a downloaded secret. `FS.Open` with `FS.WRITE`, by contrast, creates a file with the process's default permissions, and empties an existing one.
+
+The program below creates a directory and a private file, copies and moves the file, and shows two refusals:
 
 ```basic
 IMPORT HOST.FileSystem AS FS
@@ -230,7 +285,11 @@ remove reports failed: cannot remove the directory "reports"
 remove reports done
 ```
 
-The working directory belongs to the whole process. `SetCurrentDirectory` changes it for every task of the program, so a program that runs tasks ([chapter 15](15_concurrency.md)) should not change directory while they run. Every relative path is resolved against it before any other check:
+Notice how helpful the messages are. `Message` says *what* failed and `Cause` says *why*, exactly as [chapter 7](07_alternatives_and_errors.md) described.
+
+### The Working Directory
+
+The working directory belongs to the whole process, not to one function. `SetCurrentDirectory` changes it for every task in the program at once, so a program that runs tasks ([chapter 15](15_concurrency.md)) should not change directory while they are running. Every relative path is resolved against the working directory before anything else is checked:
 
 ```basic
 IMPORT HOST.FileSystem AS FS
@@ -260,22 +319,28 @@ entered: TRUE
 work/note.txt exists: TRUE
 ```
 
-A missing path is `FS.NOT_FOUND`; `RemoveDirectory` of a directory that still holds entries is `FS.DIRECTORY_NOT_EMPTY`; `SetCurrentDirectory` or `RemoveDirectory` of a file or a link is `FS.IS_NOT_DIRECTORY`. Listing the entries of a directory is not part of `HOST.FileSystem` yet.
+After entering `work`, the relative path `note.txt` means `work/note.txt`. After going back up with `..`, we must spell out the full relative path again.
+
+The common error codes are: `FS.NOT_FOUND` for a missing path; `FS.DIRECTORY_NOT_EMPTY` when `RemoveDirectory` meets a directory that still has entries; and `FS.IS_NOT_DIRECTORY` when `SetCurrentDirectory` or `RemoveDirectory` is given a file or a link. Listing the entries of a directory is not part of `HOST.FileSystem` yet.
 
 ## Restricting File Access: the Sandbox
 
-A *sandbox* is an environment in which a program runs with less authority than the process that runs it would otherwise have. It applies the principle of least privilege ([chapter 12](12_host.md#programs-processes-and-the-operating-system)) to a single program: a tool that only needs to read its input directory and write its output directory should not be able to touch anything else, even if a defect or a malicious input leads it to try.
+A *sandbox* is an environment where a program runs with *less* power than it would otherwise have. It is the principle of least privilege ([chapter 12](12_host.md#programs-processes-and-the-operating-system)) applied to a single program. Think of a tool that only needs to read its input folder and write its output folder. Why should it be able to touch anything else? If a bug, or a cleverly crafted input file, tricks it into trying, the sandbox stops it.
 
-By default a program has the file permissions of the process that runs it: the operating system, user account, container, and service manager decide what it may touch, and Basic Next adds nothing. This is the *unrestricted* profile. It does not mean superuser access; it means Basic Next imposes no directory restrictions of its own.
+By default, a program has the same file permissions as the process that runs it. The operating system, the user account, the container, or the service manager decide what it may touch, and Basic Next adds no limits of its own. This is the *unrestricted* profile. It does not mean "administrator access"; it only means Basic Next does not narrow things further.
 
-The *sandboxed* profile limits `HOST.FileSystem` to declared directories. It is selected when the program is run or compiled:
+The *sandboxed* profile limits `HOST.FileSystem` to directories you declare. You choose it when you run or compile the program:
 
 ```text
 bni run app.bn --sandbox --read-root ./input --write-root ./output
 bnc app.bn -o app --sandbox --read-root ./input --write-root ./output
 ```
 
-A read root permits reading files below that directory, and entering it or checking whether an entry is a directory; a write root permits creating, truncating, appending, renaming, copying to, or deleting files below it, and creating or removing directories. A root itself can be read but is never a write target: it cannot be removed or renamed. The two are separate, so a program can consume its input without being able to alter it. Any other path is refused with an `Error` whose `Code` is `FS.POLICY_DENIED`:
+* A **read root** allows reading files below that directory, entering it, and checking whether an entry is a directory.
+* A **write root** allows creating, emptying, appending to, renaming, copying to, and deleting files below it, and creating or removing directories.
+* A root itself can be read, but it is never a write target: it cannot be removed or renamed.
+
+Read and write roots are separate, so a program can read its input without being able to change it. Any other path is refused with an `Error` whose `Code` is `FS.POLICY_DENIED`:
 
 ```basic
 IMPORT HOST.FileSystem AS FS
@@ -307,11 +372,11 @@ input/new.txt denied: TRUE
 ../outside.txt denied: TRUE
 ```
 
-Paths are compared by component, not by text: `/data2/file` is not below `/data`, and `..` cannot escape a root. A platform that cannot enforce the sandbox rejects `--sandbox` rather than producing an unrestricted program.
+Paths are compared part by part, not as text. So `/data2/file` is *not* inside `/data`, even though the text starts the same way, and `..` cannot be used to climb out of a root. Both are classic tricks for escaping naive sandboxes. If a platform cannot enforce the sandbox, it rejects `--sandbox` rather than quietly producing an unrestricted program. A sandbox that silently did nothing would be worse than none.
 
 ### Narrowing at Run Time
 
-`bnc` records the sandbox in the compiled program as a ceiling on its authority. The operator can narrow the program's access further by placing a policy in `bnconfig.toml` in the working directory.
+When you compile with `bnc`, the sandbox is recorded inside the program as an upper limit on its authority. Whoever runs the program, the *operator*, can narrow its access further, but never widen it, by placing a policy in `bnconfig.toml` in the working directory:
 
 ```toml
 [host.filesystem]
@@ -326,7 +391,9 @@ mode = "read-only"
 | sandboxed | not set | only the declared roots |
 | sandboxed | `deny` | no file access |
 
-The same file applies to `bni run`. To use another file, export `BN_HOST_CONFIG` with its path before running the program. A malformed file or a mode the runtime does not recognise stops the program before `Start` with `CONFIG_INVALID` and exit status 2. Closing an already open file stays possible after a policy is narrowed, so a denied operation never prevents cleanup.
+The same file applies to `bni run`. To use a different file, set `BN_HOST_CONFIG` to its path before running the program. A malformed file, or a mode the runtime does not recognise, stops the program before `Start` with `CONFIG_INVALID` and exit status 2. It never falls back to "no restrictions".
+
+Closing a file that is already open always remains possible, even after the policy has been narrowed. A denied operation should never prevent a program from cleaning up.
 
 ## Diagnostics Introduced in This Chapter
 
@@ -334,13 +401,17 @@ The same file applies to `bni run`. To use another file, export `BN_HOST_CONFIG`
 | --- | --- |
 | `CONFIG_INVALID` | The HOST configuration cannot be read or contains an invalid policy. |
 
-File operations report failures as `Error` values, not diagnostics; their codes (`FS.NOT_FOUND`, `FS.POLICY_DENIED`, and the others) are listed in [`host.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/host.md).
+File operations report failures as `Error` values, not diagnostics. Their codes (`FS.NOT_FOUND`, `FS.POLICY_DENIED`, and the others) are listed in [`host.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/host.md).
 
 ## Summary
 
-Files are opened with `FS.Open`, which returns `FS.File OR Error`, and every file that is opened must be closed, because `Close` is where a failed write is finally reported. A file is used either for text, read and written in lines of UTF-8, or for bytes, moved through a `POINTER TO BYTE[]` region, but never for both; `ReadLine` returns `STRING OR EOF OR Error`, so the end of a file and a genuine failure are handled separately. Directories are created with `CreateDirectory` and removed with `RemoveDirectory`, a private file is created with `OpenNew`, and `Copy` and `Move` work on whole files; none of them follows a symbolic link, none of them changes an existing entry, and what they create is readable only by its owner on Unix. By default a program has the file permissions of the process that runs it. The `--sandbox` option, with `--read-root` and `--write-root`, confines `HOST.FileSystem` to declared directories. The `host.filesystem.mode` setting in `bnconfig.toml` can narrow that authority further.
+* Working with a file means **open, use, close**. `FS.Open` returns `FS.File OR Error`, and every opened file must be closed, because `Close` is where a failed write is finally reported.
+* A file is used either for **text** (UTF-8 lines) or for **bytes** (through a `POINTER TO BYTE[]`), never both.
+* `ReadLine` returns `STRING OR EOF OR Error`, so the normal end of a file and a real failure are handled separately.
+* `CreateDirectory`, `RemoveDirectory`, `OpenNew`, `Copy`, and `Move` work on directories and whole files. None of them follows a symbolic link, none overwrites an existing entry, and what they create is private to its owner on Unix.
+* By default a program has the file permissions of the process that runs it. `--sandbox`, with `--read-root` and `--write-root`, confines it to declared directories, and `host.filesystem.mode` in `bnconfig.toml` can narrow that further.
 
-The next chapter moves from the local file system to other machines.
+The next chapter moves from the local file system to other machines, across the network.
 
 ## References
 
