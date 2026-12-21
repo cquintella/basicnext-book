@@ -2,41 +2,51 @@
 
 [← Previous: Architecture](17_architecture.md) · [Contents](toc.md)
 
-The previous chapter showed how a Basic Next program travels through one front end into two backends, with each host capability backed by a single shared core. Programs also rely on libraries implemented in C or Rust — database engines, cryptographic primitives, parsers, or domain-specific native modules — that sit outside the language core. This chapter explains how a Basic Next module declares a native interface, how opaque native resources participate in reference counting through `HOST.NativeHandle`, how build metadata lives in a binding descriptor, and how both `bni` and `bnc` verify and load native providers without weakening host security.
+Some of the most valuable software in the world is written in C or Rust: database engines, cryptography libraries, image decoders, scientific packages. Decades of work have gone into them. Rewriting them in Basic Next would be slow, expensive, and likely to introduce bugs. A practical language must be able to *use* them.
+
+This chapter explains how. You will see how a Basic Next module declares a native interface, how native resources take part in reference counting through `HOST.NativeHandle`, how the build information lives in a separate *binding descriptor*, and how both `bni` and `bnc` check and load native code without weakening the security of the host.
+
+Most programmers only ever *use* native libraries, through ordinary `IMPORT`s, and never notice the difference. This chapter is for the moment you want to understand what happens underneath, or to write such a library yourself.
 
 ## The Native Boundary
 
-An *Application Binary Interface* (ABI) defines the low-level calling rules by which code compiled separately — possibly in different languages — exchanges arguments, return values, memory ownership, and errors across a binary boundary (Levine, 1999). When a language embeds foreign-interface details directly in its source syntax, every library author has to repeat calling conventions, symbol prefixes, and link flags inside program files.
+When two pieces of code are compiled separately, perhaps even in different languages, they still have to agree on very low-level details before one can call the other. Where are the arguments placed? How is the result returned? Who frees which memory? How are errors reported? This set of rules is called an **Application Binary Interface**, or *ABI* (Levine, 1999). If an API is the agreement between two pieces of code at the level of *names and types*, an ABI is the agreement at the level of *bits and bytes*.
 
-Basic Next separates the two concerns. A native library ships two paired files:
+Many languages put these details right into their source code: calling conventions, symbol names, link flags. Every library author must then repeat them in every program file, and every reader must wade through them.
 
-* A **module file** (`<Module>.bn`), written in Basic Next, that declares the exported types, functions, methods, and constructors callers see.
-* A **binding descriptor** (`<Module>.binding`), placed beside the module file, that records the build metadata: the descriptor version, the ABI version, the provider archive name, and any `HOST` capabilities the native code uses.
+Basic Next separates the two concerns. A native library comes as two files side by side:
 
-The language adds no reserved words for native libraries. Every native call crosses through one host runtime context: when a native provider prints to the console, allocates a `STRING`, manages an ARC handle, or opens a file, it invokes a function pointer in the host table passed to it rather than carrying a second copy of the Basic Next runtime. Both `bni` and a `bnc` executable enforce the same execution policy on every host service a provider invokes.
+* A **module file** (`<Module>.bn`), written in ordinary Basic Next, that declares the types, functions, methods, and constructors that callers see. This is the *what*.
+* A **binding descriptor** (`<Module>.binding`) that records the build information: the format version, the ABI version, the name of the native library, and any `HOST` capabilities the native code uses. This is the *how*.
+
+The language itself adds no keywords for native libraries. That follows the principle of keeping the core small ([chapter 11](11_standard_library.md)): the module file reads exactly like any other module.
+
+There is one more important rule. Native code never gets a private copy of the Basic Next runtime. Whenever a native library needs to print to the console, create a `STRING`, manage a reference count, or open a file, it calls a function in a *host table* that is handed to it. So every service a native library uses goes through the same doorway as everything else, and both `bni` and a `bnc` executable apply the same security policy to it.
 
 ## Bodyless Native Declarations
 
-A *declaration* states the name and signature of an operation; a *definition* supplies its implementation. In ordinary Basic Next modules (chapter 5 and chapter 9), every function, method, and `CONSTRUCTOR` is a definition that closes with `END FUNCTION`, even when its body contains no statements:
+First, two terms. A *declaration* states the name and signature of an operation: what it is called, what it takes, what it returns. A *definition* also supplies its implementation, the code that does the work.
+
+In every module so far ([chapter 5](05_functions.md) and [chapter 9](09_classes_and_interfaces.md)), each function, method, and `CONSTRUCTOR` has been a definition that ends with `END FUNCTION`, even when its body is empty:
 
 ```basic
 FUNCTION NoOp() AS VOID
 END FUNCTION
 ```
 
-A *bodyless declaration* writes the header on a single line with neither a statement block nor an `END FUNCTION`. In Basic Next, a bodyless declaration marks a native operation whose implementation lives in the module's native provider:
+A **bodyless declaration** is just the header line, with no body and no `END FUNCTION`. In Basic Next, it means: "this operation exists, but its implementation lives in native code".
 
 ```basic
 EXPORT FUNCTION NativeAdd(a AS INTEGER, b AS INTEGER) AS INTEGER
 ```
 
-The compiler enforces strict boundaries on where a bodyless declaration may appear:
+This is a clever use of something the language already had. No new keyword is needed: the *absence* of a body says "native". But because an accidentally missing body could otherwise slip through, the compiler is strict about where bodyless declarations may appear:
 
-* Inside a `CLASS` that extends `HOST.NativeHandle`, bodyless instance methods, `STATIC` methods, and `CONSTRUCTOR` declarations are native. Ordinary Basic Next methods with a body and `END FUNCTION` are allowed in the same class, so a module can wrap low-level native operations in higher-level helpers.
-* Inside a module whose binding descriptor names a native archive, a bodyless class method, `STATIC` method, `CONSTRUCTOR`, or module-level free function is native.
-* `ASYNC FUNCTION` and `DESTRUCTOR` cannot be bodyless.
+* Inside a `CLASS` that extends `HOST.NativeHandle`, bodyless instance methods, `STATIC` methods, and `CONSTRUCTOR`s are native. Ordinary methods *with* a body are also allowed in the same class, so a module can wrap low-level native operations in friendlier Basic Next helpers.
+* Inside a module whose binding descriptor names a native library, bodyless class methods, `STATIC` methods, `CONSTRUCTOR`s, and module-level functions are native.
+* An `ASYNC FUNCTION` or a `DESTRUCTOR` can never be bodyless.
 
-Writing a bodyless declaration in an ordinary module without a native archive and outside a native handle class is rejected during semantic analysis:
+Anywhere else, a bodyless declaration is almost certainly a mistake, a function whose body you forgot to write, and the compiler says so:
 
 <!-- bn-check: expect-error -->
 ```basic
@@ -60,9 +70,11 @@ error[INVALID_NATIVE_DECLARATION]: Invalid native declaration: bodyless declarat
 
 ## Opaque Handles with `HOST.NativeHandle`
 
-In modular design, an *opaque handle* hides the internal representation of a resource behind an abstract type so callers can hold references to it and invoke its operations without depending on its memory layout (Parnas, 1972). Operating systems use file descriptors for the same reason, and native libraries use opaque handles for database connections, cipher states, or native counters.
+Native libraries usually manage *resources*: a database connection, the state of an encryption, an open image. The caller needs to hold on to such a resource and pass it back to the library, but must not poke at its insides, which may change between versions of the library.
 
-Basic Next expresses an opaque native handle class by extending `HOST.NativeHandle`. Like every capability ([chapter 12](12_host.md)), it needs no import:
+The standard solution is an **opaque handle**: a value that stands for the resource, which callers can store, copy, and pass around, but whose internal layout is hidden. It is information hiding ([chapter 8](08_modules.md)) applied to a single value (Parnas, 1972). You have used opaque handles all your programming life: an open file in [chapter 13](13_files.md) is one. Operating systems represent open files as *file descriptors* for exactly this reason.
+
+In Basic Next, an opaque native handle is a class that extends `HOST.NativeHandle`. Like every capability ([chapter 12](12_host.md)), it needs no import:
 
 ```basic
 EXPORT CLASS Counter EXTENDS HOST.NativeHandle
@@ -73,16 +85,16 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-With `IMPORT HOST.NativeHandle AS NativeHandle`, a class may write the alias instead, `EXTENDS NativeHandle`; both name the same base class.
+With `IMPORT HOST.NativeHandle AS NativeHandle`, you can write `EXTENDS NativeHandle` instead; both name the same base class.
 
-Because the state of a native handle belongs to the native provider rather than to Basic Next's object layout, `HOST.NativeHandle` imposes a small set of structural rules:
+Since the state of a native handle belongs to the native library, not to Basic Next, a few rules apply. Each one prevents the Basic Next side and the native side from both trying to own the same thing:
 
-* `HOST.NativeHandle` declares no members of its own.
-* A class extending `HOST.NativeHandle` declares no instance fields, no `STATIC` variables (`CONST` declarations are allowed), and no Basic Next `DESTRUCTOR`. Violating any of these is rejected with `INVALID_NATIVE_DECLARATION`.
-* A bodyless `CONSTRUCTOR` in a native handle class acts as a native factory that allocates and registers the handle; Basic Next methods with bodies remain allowed in the same class.
-* A class cannot `EXTENDS` another class that extends `HOST.NativeHandle`; implementing an `INTERFACE` with `IMPLEMENTS` remains allowed.
+* `HOST.NativeHandle` itself has no members.
+* A class extending it declares no instance fields, no `STATIC` variables (`CONST`s are fine), and no Basic Next `DESTRUCTOR`. Where would a field live, when the object's memory is managed by native code? Breaking any of these rules is `INVALID_NATIVE_DECLARATION`.
+* A bodyless `CONSTRUCTOR` acts as a native *factory* that creates and registers the handle. Methods with bodies are still allowed in the same class.
+* A class cannot extend another class that extends `HOST.NativeHandle`. Implementing an `INTERFACE` is still allowed.
 
-Trying to store a Basic Next field on a native handle class fails at check time:
+Trying to add a field fails when the program is checked:
 
 <!-- bn-check: expect-error -->
 ```basic
@@ -104,14 +116,22 @@ error[INVALID_NATIVE_DECLARATION]: Invalid native declaration: native handle cla
   |     ^ invalid native declaration
 ```
 
-At run time, a native handle participates in Automatic Reference Counting just like an ordinary class instance (chapter 10):
+While the program runs, a native handle behaves exactly like any other object under ARC ([chapter 10](10_memory.md)):
 
-* Assigning a handle copies a strong reference; `RELEASE` drops one strong reference, and the provider's destroy function runs once when the last strong reference ends.
-* `IS` and `IS NULL` test handle identity, just as with Basic Next classes (chapter 7 and chapter 9).
-* A native handle never crosses an `ASYNC` task boundary (chapter 15), so thread-confined native state cannot be aliased unsafely across worker threads.
-* Explicit resource closing (such as a `Close` method) stays a design choice of each library; ARC still guarantees destruction when the handle becomes unreachable.
+* Assigning a handle copies a strong reference. `RELEASE` drops one, and the library's *destroy* function runs exactly once, when the last strong reference ends.
+* `IS` and `IS NULL` test handle identity, just as with ordinary classes ([chapter 7](07_alternatives_and_errors.md) and [chapter 9](09_classes_and_interfaces.md)).
+* A native handle never crosses into an `ASYNC` task ([chapter 15](15_concurrency.md)). Many native libraries are not safe to use from several threads at once, and this rule guarantees they never are.
+* Whether a library also offers an explicit `Close` method is up to its designer. Either way, ARC guarantees the resource is destroyed when nothing refers to it any more.
 
-Here is a complete native module, `DemoCounter.bn`, combining a module constant, a native handle class with bodyless native methods and a Basic Next helper method, and a free native function:
+> **Design note: why reuse ARC for native resources?**
+>
+> In many languages, resources from C libraries live outside the language's memory management. The programmer must remember to call a `free` or `close` function by hand, and forgetting leaks the resource, while calling it twice crashes the program. These are exactly the C bugs that [chapter 10](10_memory.md) described.
+>
+> By making native handles ordinary ARC objects, Basic Next gives them the same guarantees as everything else: destroyed exactly once, at a predictable moment, never used after release. The library author writes one destroy function; every user of the library gets correct cleanup for free.
+
+### A Complete Native Module
+
+Here is a complete native module, `DemoCounter.bn`. It has a module constant, a native handle class with two native methods and one Basic Next helper method, and a native module-level function:
 
 <!-- bn-check: see examples/ch18-native-counter -->
 ```basic
@@ -130,7 +150,7 @@ END CLASS
 EXPORT FUNCTION NativeAdd(a AS INTEGER, b AS INTEGER) AS INTEGER
 ```
 
-A program imports and calls `DemoCounter` with no special syntax at the call site:
+A program imports and uses `DemoCounter` like any other module. Nothing at the call site reveals that native code is involved:
 
 <!-- bn-check: see examples/ch18-native-counter -->
 ```basic
@@ -144,11 +164,11 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-When `counter.Doubled()` runs, Basic Next executes the method body in `DemoCounter.bn`, which calls the native `SELF.Value()` and doubles the result. When `RELEASE counter` drops the final strong reference, the runtime invokes the provider's destroy function before `Start` returns.
+When `counter.Doubled()` runs, Basic Next executes the method body from `DemoCounter.bn`, which calls the native `SELF.Value()` and doubles the result. When `RELEASE counter` drops the last strong reference, the runtime calls the library's destroy function, before `Start` returns.
 
 ## The Binding Descriptor
 
-Beside `DemoCounter.bn` sits `DemoCounter.binding`, a tab-separated descriptor file that tells the toolchain how to bind the module to its native binary:
+Next to `DemoCounter.bn` sits `DemoCounter.binding`, a small text file, with fields separated by tabs, that tells the toolchain how to connect the module to its native code:
 
 ```text
 binding	2
@@ -158,67 +178,88 @@ archive	bn_demo_counter
 
 Each line states one fact:
 
-* `binding` selects the descriptor format version (`2`).
-* `abi` names the Basic Next native ABI version the provider implements (`0`).
-* `archive` names the native library (`bn_demo_counter`), without platform prefixes or extensions.
-* Optional `uses` lines (such as `uses	Console` or `uses	FileSystem`) declare the `HOST` capabilities the native provider may request through the host table. Any capability a provider uses must still be imported by the executable module (chapter 12), preserving the rule that a program's imports declare every system effect it can cause.
+* `binding` is the version of the descriptor format (`2`).
+* `abi` is the version of the Basic Next native ABI that the library implements (`0`).
+* `archive` is the name of the native library (`bn_demo_counter`), without the prefixes or extensions that differ between platforms.
+* Optional `uses` lines (such as `uses	Console` or `uses	FileSystem`) declare which `HOST` capabilities the native code may request through the host table. The program must still name any such capability itself ([chapter 12](12_host.md)), so a program's own source always shows every kind of effect it can have on the system.
 
-From the module's native declarations and its descriptor, the toolchain computes a 32-byte SHA-256 *interface hash* (`bn-interface-1`) covering the ABI version, native handle types, and every native member's symbol name, receiver, parameter types, and result convention. Every conforming provider binary exports a small `bn_<lib>_library_info` structure carrying its `abi_version` and that same 32-byte interface hash. Both static verification and dynamic loading cross-check the descriptor, the binary's exported symbols, the ABI version, and the interface hash so a stale or mismatched binary is refused before user code runs.
+### The Interface Hash
+
+What if someone updates `DemoCounter.bn`, adding a parameter to a function, but forgets to rebuild the native library? The two would no longer match. In C, such a mismatch often goes unnoticed until the program crashes in a strange place, because the native code reads an argument that was never passed.
+
+Basic Next guards against this with a fingerprint. From the module's native declarations and its descriptor, the toolchain computes a 32-byte SHA-256 *interface hash* (`bn-interface-1`). It covers the ABI version, the native handle types, and, for every native member, its symbol name, receiver, parameter types, and how its result is returned. Change any of these and the hash changes.
+
+Every conforming native library exports a small structure, `bn_<lib>_library_info`, that carries its `abi_version` and the interface hash it was built against. Both static verification and dynamic loading compare the descriptor, the library's exported symbols, the ABI version, and the interface hash. A stale or mismatched library is refused *before* any user code runs.
 
 ## Static Linking and Dynamic Loading
 
-Binding a program to a native library can happen at link time (*static linking*) or at process startup (*dynamic loading*) (Levine, 1999). Basic Next supports both modes from the same `.bn` source and `.binding` descriptor:
+There are two moments when a program can be joined to a native library (Levine, 1999):
 
-* **Static compilation (`bnc`, default):** `bnc` resolves the provider's static archive (`lib<archive>.a` on Unix, `<archive>.lib` on Windows), verifies its symbols and `bn_<lib>_library_info`, and links it together with `libbn_rt.a` into one self-contained native executable.
-* **Dynamic compilation (`bnc --dynamic-libraries`):** `bnc` skips linking static provider archives. Instead, it embeds each used provider's archive name, ABI version, interface hash, and required symbol names into the executable. At startup, before `Start` runs, the runtime loads the matching shared object, resolves every required symbol into internal function-pointer slots, and keeps the library loaded for the lifetime of the process.
-* **Interpretation (`bni run`):** when a program uses a native module that is not statically built into `bni`, the interpreter resolves, verifies, and loads its shared object before `Start` runs using the exact same loader and refusal rules.
-* **Static analysis (`bni check`, `bni lsp`, `bni dap`):** static tools never load or inspect a shared object. Running `bni check` on `main.bn` in the `DemoCounter` example succeeds with only `DemoCounter.bn` and `DemoCounter.binding` present, even when no shared object is installed.
+* **Static linking** copies the library's code into the executable when it is built. The result is one self-contained file.
+* **Dynamic loading** keeps the library as a separate file (a *shared object*) and joins it to the program when the program starts. Several programs can share one copy, and the library can be updated without rebuilding them.
 
-An unused `IMPORT` of a native module requires neither a static archive nor a shared object.
+Basic Next supports both, from the same `.bn` file and the same `.binding` descriptor:
+
+* **Static compilation (`bnc`, the default):** `bnc` finds the library's static archive (`lib<archive>.a` on Unix, `<archive>.lib` on Windows), checks its symbols and its `bn_<lib>_library_info`, and links it together with the runtime `libbn_rt.a` into one native executable.
+* **Dynamic compilation (`bnc --dynamic-libraries`):** `bnc` does not link the archives. Instead, it records in the executable each library's name, ABI version, interface hash, and the symbols it needs. When the program starts, before `Start` runs, the runtime loads the matching shared object, looks up every required symbol, and keeps the library loaded until the process ends.
+* **Interpretation (`bni run`):** when a program uses a native module that is not built into `bni`, the interpreter finds, checks, and loads its shared object before `Start` runs, using exactly the same loader and the same refusal rules.
+* **Static analysis (`bni check`, `bni lsp`, `bni dap`):** tools that only analyze a program never load or even inspect a shared object. `bni check` on the `DemoCounter` example succeeds with only `DemoCounter.bn` and `DemoCounter.binding` present, even if no native library is installed. This means your editor can check a program safely without ever running anyone's native code.
+
+An `IMPORT` of a native module that the program never actually uses requires neither a static archive nor a shared object.
 
 ## Native Library Roots and Refusals
 
-Loading executable code at run time is a security boundary: if an attacker can steer the loader toward an untrusted directory, a symbolic link, or a writable file, arbitrary native code runs with the process's privileges before the program even starts (Saltzer and Schroeder, 1975). Basic Next therefore refuses ambient search paths and restricts dynamic loading to explicit, verified roots.
+Loading native code while a program runs is a serious security boundary. Native code runs with all the privileges of the process, and it runs *before* `Start`, before the program has any chance to check anything. If an attacker can steer the loader to an untrusted directory, a symbolic link, or a file they are able to change, their code runs instead of the library you meant (Saltzer and Schroeder, 1975). Attacks of this kind, often called *DLL hijacking* on Windows, are a well-known and recurring problem.
+
+Basic Next therefore refuses the usual "search everywhere" approach. It loads native code only from a few explicit, verified directories called *roots*.
 
 ### Search Order and `bnconfig.toml`
 
-For each required archive `<name>`, the loader looks for the platform shared object (`lib<name>.dylib` on macOS, `lib<name>.so` on Linux, `<name>.dll` on Windows) under `<root>/<os>-<arch>/`, where `<os>-<arch>` is the host target pair such as `macos-aarch64`, `linux-x86_64`, or `windows-x86_64`. The search order is fixed, and the first match wins:
+For each library `<name>`, the loader looks for the platform's shared-object file (`lib<name>.dylib` on macOS, `lib<name>.so` on Linux, `<name>.dll` on Windows) in the subdirectory `<root>/<os>-<arch>/`. Here `<os>-<arch>` names the platform, such as `macos-aarch64`, `linux-x86_64`, or `windows-x86_64`. The search order is fixed, and the first match wins:
 
-* First, the backend's **native home**, derived strictly from the canonical path of the running executable and never from environment variables: for `bni`, `<prefix>/lib/` when `bni` sits in `<prefix>/bin/` (otherwise `<executable directory>/lib/`); for a `bnc --dynamic-libraries` executable, `<executable directory>/lib/`.
-* Second, each directory listed in `host.libraries.native_roots` in the deployment's `bnconfig.toml`, in declared order.
+1. First, the backend's **native home**. It is worked out from the real location of the running executable, and never from environment variables. For `bni`, it is `<prefix>/lib/` when `bni` is in `<prefix>/bin/` (otherwise `<executable directory>/lib/`). For a `bnc --dynamic-libraries` executable, it is `<executable directory>/lib/`.
+2. Then, each directory listed in `host.libraries.native_roots` in the deployment's `bnconfig.toml`, in the order listed.
 
-`BN_HOME` locates `.bn` modules only and never selects a shared object.
+`BN_HOME` only locates `.bn` modules, and never selects a shared object.
 
-To authorize additional directories beside the native home, add a `[host.libraries]` table to `bnconfig.toml` (selected from the working directory or through `BN_HOST_CONFIG`, as in chapter 12):
+To allow more directories besides the native home, add a `[host.libraries]` table to `bnconfig.toml` (found in the working directory, or through `BN_HOST_CONFIG`, as in [chapter 12](12_host.md)):
 
 ```toml
 [host.libraries]
 native_roots = ["providers", "/opt/example/bn-providers"]
 ```
 
-Relative entries are resolved against the directory of that `bnconfig.toml` file. If `[host.libraries]` is not a table, or any entry of `native_roots` is not a nonempty string, does not exist, is not a directory, or is a symbolic link (or Windows reparse point), startup stops before `Start` with `CONFIG_INVALID` and exit status `2` on both backends:
+Relative entries are resolved from the directory that contains the `bnconfig.toml` file. If `[host.libraries]` is not a table, or any entry of `native_roots` is not a nonempty string, does not exist, is not a directory, or is a symbolic link (or a Windows reparse point), the program stops before `Start` with `CONFIG_INVALID` and exit status 2, on both backends:
 
 ```text
 error[CONFIG_INVALID]: invalid HOST configuration "/path/to/bnconfig.toml": invalid value for host.libraries.native_roots
 ```
 
-### Refusals Before Any Code Executes
+### Refusals Before Any Code Runs
 
-Both `bni run` and a `bnc --dynamic-libraries` executable inspect the target path, permissions, and the binary's `bn_<lib>_library_info` bytes *before* invoking the operating system's dynamic loader (`dlopen` or `LoadLibraryExW`). A refused shared object therefore never runs a C constructor or `DllMain`. On any refusal, both backends print the same `LIBRARY_LOAD_REFUSED` diagnostic to standard error and exit with status `2` before `Start`:
+Here is the most important safety property of the loader. Both `bni run` and a `bnc --dynamic-libraries` executable inspect the file's path, its permissions, and its `bn_<lib>_library_info` bytes *before* asking the operating system to load it (with `dlopen` or `LoadLibraryExW`). This matters because the operating system's loader runs some of the library's code, its initializers, as part of loading. Checking first means a refused library never gets to run a single instruction.
+
+On any refusal, both backends print the same `LIBRARY_LOAD_REFUSED` diagnostic to standard error and exit with status 2, before `Start`:
 
 ```text
 error[LIBRARY_LOAD_REFUSED]: native provider `bn_demo_counter` was not found in any authorized root
 ```
 
-Loading is refused under every one of these conditions:
+Loading is refused in each of these cases:
 
-* **`BN_LIBRARY_PATH` is set (nonempty):** `BN_LIBRARY_PATH` is never accepted as a native search path and triggers immediate refusal so operators cannot accidentally rely on an untrusted environment override.
-* **Missing object or root outside the key:** no matching shared object exists under the native home or any directory listed in `host.libraries.native_roots`.
-* **Symbolic link or reparse point:** the `<os>-<arch>` directory or the shared-object file itself is a symbolic link or a Windows reparse point.
-* **Non-regular file:** the resolved entry is not a regular file (for example, a directory or FIFO).
-* **Unsafe ownership or permissions:** the root, `<os>-<arch>` directory, or shared-object file is writable by anyone other than its owner. On Unix, the owner must be the current effective user or root, with no group or other write bits, and ancestor directories above the root must not be group- or world-writable without the sticky bit. On Windows, the file handle is held open with `FILE_FLAG_OPEN_REPARSE_POINT` and without write or delete sharing across the load, the owner must be the current user, Administrators, SYSTEM, or TrustedInstaller, and any null DACL or allow ACE granting write, append, delete, `WRITE_DAC`, or `WRITE_OWNER` (or directory child-modification rights) to another SID is refused.
-* **Unserved ABI version:** `bn_<lib>_library_info` is missing or reports an `abi_version` that the host does not serve or that disagrees with the descriptor.
-* **Interface hash mismatch or missing symbol:** the 32-byte `bn-interface-1` SHA-256 hash disagrees with the module's computed interface hash, or any required native member or handle destructor symbol is absent.
+* **`BN_LIBRARY_PATH` is set (to anything nonempty).** It is never accepted as a search path. Setting it causes an immediate refusal, so nobody can come to rely on an environment variable that an attacker might also control.
+* **Missing file.** No matching shared object exists under the native home or any listed root.
+* **Symbolic link or reparse point.** The `<os>-<arch>` directory or the shared-object file is a link. A link could point anywhere.
+* **Not a regular file.** The entry is, for example, a directory or a named pipe.
+* **Unsafe ownership or permissions.** The root, the `<os>-<arch>` directory, or the file is writable by anyone other than its owner. On Unix, the owner must be the current user or root, with no group or other write permission, and the directories above the root must not be writable by group or others unless the sticky bit is set. On Windows, the file is held open with `FILE_FLAG_OPEN_REPARSE_POINT` and without write or delete sharing while it is loaded; its owner must be the current user, Administrators, SYSTEM, or TrustedInstaller; and any null DACL, or any permission entry granting write, append, delete, `WRITE_DAC`, or `WRITE_OWNER` (or the right to modify a directory's children) to anyone else, is refused.
+* **Unsupported ABI version.** `bn_<lib>_library_info` is missing, or reports an `abi_version` that the host does not support or that disagrees with the descriptor.
+* **Interface hash mismatch or missing symbol.** The library's interface hash disagrees with the one computed from the module, or a required native function or destroy function is missing.
+
+The rule about write permissions deserves a moment's thought. Why refuse a file just because someone *else* could write to it? Because if another user can change the library, that user can put their own code into your program. The library is only as trustworthy as the least trustworthy person who can modify it.
+
+> **Design note: why so strict?**
+>
+> Every one of these refusals closes a door that attackers have used against real software. Many loaders search the current directory, or a path from an environment variable, or follow links without checking; each habit has led to attacks where a planted file was loaded instead of the real library. Basic Next takes the view that loading native code is too dangerous to be convenient by default. The program may stop with a clear error that tells you exactly what is wrong. It will never silently run code from a place you did not authorize.
 
 ## Diagnostics Introduced in This Chapter
 
@@ -230,7 +271,15 @@ Loading is refused under every one of these conditions:
 
 ## Summary
 
-Native libraries extend Basic Next without changing its core grammar. A library module declares its native operations as bodyless headers, marks opaque native resources by extending `HOST.NativeHandle` so Automatic Reference Counting manages their destruction, and keeps its ABI version, archive name, and capability requirements in a companion `.binding` descriptor. The toolchain computes a 32-byte interface hash from that contract and cross-checks every provider binary against it. The same module and descriptor work both statically with `bnc` and dynamically with `bni run` or `bnc --dynamic-libraries`, where both backends search only the executable's native home and the roots declared in `host.libraries.native_roots`, verify ownership, permissions, ABI version, and interface hash before loading, and refuse any untrusted or mismatched shared object before `Start` executes.
+* An **ABI** is the low-level agreement that lets separately compiled code call each other.
+* A native library is a normal **module file** plus a **binding descriptor**. The language adds no keywords for it.
+* A **bodyless declaration** marks an operation implemented in native code. It is only allowed in native handle classes and native modules.
+* Native resources are **opaque handles**: classes extending `HOST.NativeHandle`, with no fields of their own, managed by ARC like any other object.
+* An **interface hash** fingerprints the native interface, so a stale or mismatched library is refused before any code runs.
+* The same module works with **static linking** (`bnc`) and **dynamic loading** (`bni run`, `bnc --dynamic-libraries`). Analysis tools never load native code.
+* Dynamic loading uses only the **native home** and the roots in `host.libraries.native_roots`, and checks ownership, permissions, ABI version, and interface hash *before* the operating system loads anything.
+
+This is the end of the main text. You have learned a complete language, from its first `PRINT` to its memory model, its concurrency, and the way it reaches safely into the world outside. The appendices that follow are reference material: consult them when you need the details of a particular module.
 
 ## References
 

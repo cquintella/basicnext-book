@@ -2,11 +2,15 @@
 
 [← Previous: Debugging and Profiling](16_debugging_and_profiling.md) · [Contents](toc.md)
 
-The earlier chapters taught the language. This chapter looks underneath: how a Basic Next program becomes running code, which parts of the toolchain do which work, what the toolchain does to keep a program from harming its host, and which costs were accepted to get there. It describes how the toolchain is built; what a program means is defined by the language specification, and where the two seem to differ, the specification wins.
+The earlier chapters taught the language. This chapter lifts the hood and looks at the engine. How does a Basic Next program become running code? Which part of the toolchain does which job? What does the toolchain do to keep a program from harming the machine it runs on? And what did all of this cost?
+
+You do not need any of this to write Basic Next programs. But understanding how your tools work makes you a better programmer, in the same way that a driver who understands engines drives more wisely. And many of the language rules you have learned in this book will make more sense once you see what happens behind them.
+
+One note before we start. This chapter describes how the toolchain is *built*. What a program *means* is defined by the language specification. If the two ever seem to disagree, the specification wins, and the toolchain is fixed.
 
 ## Following One Program
 
-Take a small program:
+Let us follow a small program on its whole journey:
 
 ```basic
 FUNCTION Double(n AS INTEGER) AS INTEGER
@@ -39,7 +43,11 @@ bnc double.bn -o double
 42
 ```
 
-Both programs start the same way. First the source text is cut into *tokens*, the words and symbols of the language, each with its line and columns. `bni lex` shows them; these are the tokens of line 2:
+Two very different ways of running a program, with the same result. How?
+
+### Step 1: Tokens
+
+Both paths start the same way. First, the source text is cut into *tokens*: the words and symbols of the language, each one labelled with its line and columns. This step is called *lexical analysis*, and the part of the toolchain that does it is the *lexer*. It is much like what you do when you read a sentence: before you can understand it, you have to see where each word starts and ends. `bni lex` shows the tokens; here are those of line 2:
 
 ```shell
 bni lex double.bn
@@ -53,9 +61,22 @@ bni lex double.bn
 2:17:18 Newline
 ```
 
-The tokens are parsed into a tree of declarations and statements, the tree is checked against the rules of the language (types, names, ownership), and the checked program is lowered into the *BN IR*, an intermediate representation: a list of functions made of basic blocks of simple instructions, each instruction with an explicit type and the source position it came from. `bnc --emit ir double.bn` prints it.
+### Step 2: Tree, Checks, and IR
 
-From the IR the two paths part. The interpreter executes the IR instructions itself. The compiler translates them into the textual form of LLVM, a widely used compiler infrastructure (Lattner & Adve, 2004), and links the result with the Basic Next runtime into an executable. This is the start of the LLVM text for `Double`, printed by `bnc --emit llvm double.bn`:
+Next, the *parser* arranges the tokens into a tree of declarations and statements, according to the grammar of the language. This is called a *syntax tree*. The tree is then checked against the rules of the language: are the types right, are the names declared, are the ownership rules respected? Every compile-time error you have seen in this book comes from these two stages.
+
+Finally, the checked program is *lowered* into the **BN IR**, an *intermediate representation*. The IR is a simpler form of the program: a list of functions, each made of *basic blocks* of simple instructions. Every instruction has an explicit type and remembers the source position it came from, so that error messages can always point back to your code. `bnc --emit ir double.bn` prints it.
+
+Why an intermediate step? Because a syntax tree is close to what humans write, full of convenient shortcuts. The IR is close to what machines do: small, uniform steps. Translating between the two in one go is hard; doing it in stages is manageable. This idea of splitting a compiler into phases is one of the oldest and most successful in computer science (Aho et al., 2006).
+
+### Step 3: Two Ways to Execute
+
+From the IR, the two paths part.
+
+* The **interpreter** executes the IR instructions itself, one by one.
+* The **compiler** translates them into the textual form of **LLVM**, a widely used compiler infrastructure (Lattner and Adve, 2004), and then links the result with the Basic Next runtime into a native executable.
+
+Here is the start of the LLVM text for `Double`, printed by `bnc --emit llvm double.bn`:
 
 ```text
 define i32 @bn_Double(i32 %p0) "disable-tail-calls"="true" {
@@ -68,7 +89,9 @@ b0:
   %ov0 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %v1, i32 %coer2_1_i64_i32)
 ```
 
-The multiplication is not a plain `mul`. In LLVM an overflowing signed multiplication may produce an undefined value; in Basic Next it is an error. So the compiler asks LLVM for the product *and* an overflow flag, and when the flag is set, the program stops with the language's diagnostic. Call `Double(2000000000)` instead of `Double(21)`, and both the interpreter and the compiled program print the same message, then exit with status 1:
+You do not need to understand every line. But look at the last one. The multiplication is not a plain `mul` instruction. In LLVM, if a signed multiplication overflows, the result is *undefined*: it could be anything. In Basic Next, overflow is an error. So the compiler asks LLVM for the product *and* a flag that says whether it overflowed, and if the flag is set, the program stops with the language's diagnostic.
+
+Try calling `Double(2000000000)` instead of `Double(21)`. Two billion times two is four billion, which does not fit in a 32-bit `INTEGER`. Both the interpreter and the compiled program print the same message, and exit with status 1:
 
 ```text
 error[NUMERIC_OVERFLOW]: Numeric overflow: Numeric overflow while converting 4000000000 to INT32.
@@ -81,11 +104,11 @@ error[NUMERIC_OVERFLOW]: Numeric overflow: Numeric overflow while converting 400
 
 (Between the first line and the excerpt, a `-->` line names the full path of the file, line 2, column 12.)
 
-That one example holds the shape of the whole toolchain: one front end, one intermediate representation, two ways to execute it, and the same observable behaviour from both.
+That small example contains the shape of the whole toolchain: one front end, one intermediate representation, two ways to execute it, and the same visible behaviour from both.
 
 ## The Pipeline
 
-The stages, in order:
+Here are all the stages in one picture:
 
 ```text
  source (.bn)
@@ -98,9 +121,13 @@ The stages, in order:
      └──► bn_llvm: LLVM text ─► clang + libbn_rt.a ─► native executable (bnc)
 ```
 
-Nothing reaches a backend before the validator has accepted it. The validator checks the IR again, independently of the checks the front end made while building it: every value has a type, every reference is retained and released as the ownership rules say, every block ends in a jump or a return. A defect in the front end then shows up as a rejected IR, with a message, instead of as a crash or a wrong result in one backend only.
+Notice the *validator*. Nothing reaches either backend until the validator has accepted the IR. It checks the IR again, independently of the checks the front end made while building it: every value has a type, every reference is retained and released as the ownership rules require, every block ends with a jump or a return.
+
+Why check twice? Because the front end is a large and complex piece of software, and it will have bugs. Without the validator, a front-end bug might produce IR that crashes one backend, or, worse, silently computes a wrong result in only one of them. With the validator, such a bug shows up as a rejected IR with a clear message. It is the same idea as double-entry bookkeeping: two independent records that must agree.
 
 ## The Programs
+
+The toolchain consists of a few programs you run from the command line:
 
 | Program | What it does |
 | --- | --- |
@@ -110,11 +137,11 @@ Nothing reaches a backend before the validator has accepted it. The validator ch
 | `bnc` | The compiler: builds a native executable, or prints the IR or the LLVM text. |
 | `bnr` | The interactive REPL: type a declaration or a statement and see its result at once. |
 
-`bni lsp` and `bni dap` talk to the editor over the standard input and output of the process, not over a network port, so no other program on the machine can connect to them.
+`bni lsp` and `bni dap` talk to the editor through the standard input and output of the process, not through a network port. That means no other program on the machine can connect to them, which closes a door that attackers have used against other development tools.
 
 ## The Crates
 
-The toolchain is written in Rust and split into *crates*, Rust's units of compilation. Each has one job.
+The toolchain is written in Rust, and split into *crates*, Rust's units of compilation. Each crate has one job. You do not need to memorize this table; it is here so that you can find your way around if you ever read the toolchain's source.
 
 | Crate | Job |
 | --- | --- |
@@ -139,7 +166,9 @@ The toolchain is written in Rust and split into *crates*, Rust's units of compil
 
 ## One Implementation, Two Backends
 
-A toolchain with two backends risks becoming two languages: each backend would grow its own version of `HOST.Exec.Run` or `BNJson`, and the versions would drift apart. Basic Next avoids that by giving each capability one *core*, written once, and a thin *adapter* on each side:
+Having two backends carries a real danger: the toolchain could slowly turn into two languages. If the interpreter and the compiler each had their own version of `HOST.Exec.Run` or `BNJson`, the two versions would drift apart over time, one bug fix at a time, until the same program behaved differently depending on how you ran it.
+
+Basic Next prevents this with a simple rule: each capability has exactly one **core**, written once, and a thin **adapter** on each side:
 
 ```text
                     core (bn_host_exec)
@@ -150,57 +179,67 @@ A toolchain with two backends risks becoming two languages: each backend would g
     BN values for bni)              a C-ABI handle for bnc)
 ```
 
-`HOST.Exec.Run` has exactly one implementation of its timeout and of its output capture. When the interpreter runs a command and when a compiled program runs the same command, the same code decides what happens. A difference between the backends is then a defect in an adapter, where it is easy to find, and not a difference between two implementations of the rule.
+So `HOST.Exec.Run` has exactly one implementation of its timeout and of its output capture. Whether the interpreter or a compiled program runs a command, the same code decides what happens. If the two backends ever disagree, the bug must be in an adapter, which is small and easy to search, rather than in a difference between two implementations of the same rule.
 
-A core is kept free of either adapter's concerns: it does not know the interpreter's value type, it exports no C-ABI functions, and it reads no policy of its own (the caller hands it the policy). A repository check fails the build when a core breaks these rules, or when a second copy of a capability appears outside its core. Where a core needs the operating system's unsafe facilities, as `HOST.Exec` needs process groups and signals, they live in a separate crate (`bn_os_process`) that both adapters hand to the core, so the core itself stays safe Rust.
+To keep cores honest, they follow strict rules. A core does not know the interpreter's value type, exports no C functions, and reads no security policy of its own (the caller hands it the policy). An automated check fails the build if a core breaks these rules, or if a second copy of a capability appears anywhere outside its core. Where a core needs the operating system's *unsafe* facilities, as `HOST.Exec` needs process groups and signals, those live in a separate crate (`bn_os_process`) that the adapters hand to the core, so the core itself stays in safe Rust.
 
-The rule is checked by behaviour as well as by structure. The test suite runs the same programs through `bni` and through `bnc` and requires the same output, the same exit status, and the same diagnostics.
+The rule is also checked by *behaviour*. The test suite runs the same programs through `bni` and through `bnc`, and requires the same output, the same exit status, and the same diagnostics. This is why, throughout this book, every example could promise the same result from both.
 
 ## Security Characteristics
 
-Basic Next programs often handle input they did not write: files, network data, command output, text a user typed. The toolchain is designed on the assumption that such input, and the program text itself, may be hostile. Several principles of protection apply (Saltzer & Schroeder, 1975):
+Basic Next programs often handle input they did not write: files, network data, command output, text a user typed. The toolchain is designed on the assumption that such input, and even the program text itself, may be *hostile*. You met the general principles in [chapter 12](12_host.md) (Saltzer and Schroeder, 1975). Here is how they show up in the toolchain:
 
-- **Capabilities are explicit.** A program reaches the file system, the network, the process environment, or other programs only through an `IMPORT HOST.…` it declares. A program that does not import `HOST.Exec` cannot start a process.
-- **An execution policy can narrow what a program may do.** `bni run --sandbox` with `--read-root` and `--write-root` confines file access to named directories, and the policy environment variables narrow the same capabilities for a compiled executable. A policy can only narrow, never widen, what the program was given.
-- **Failures are values, not crashes.** An operation that can fail returns `T OR Error`; the program decides what to do. Numeric overflow, an index outside a vector, or the use of a released value stop the program with a diagnostic, on both backends, instead of producing an undefined result.
-- **Stale handles are refused.** The native handles of sockets, process results and resolved address lists carry a generation number in their ids. Using one after its resource was released returns an error or stops the program; it never reaches another resource that happens to reuse the same slot.
-- **Memory is reclaimed deterministically.** Values are reference counted (ARC): a value is freed when its last reference ends, at a known point in the program, so a file or socket is closed promptly and no collector pauses the program.
-- **Network access is narrow by default.** The HTTP client refuses loopback and private-network addresses, so a URL supplied by an attacker cannot reach services inside the network. An egress policy narrows it further to named schemes, networks and ports. HTTPS verifies certificates against the operating system's trust store, plus at most one CA file you add (appendix H).
-- **Processes do not outlive their control.** A command run with `HOST.Exec` that exceeds its timeout is ended together with every process it started; a Ctrl-C that ends the program ends them too.
-- **Resources are bounded.** Queues, request bodies, captured output, resolved addresses and lookups in flight have ceilings; past a ceiling an operation fails with a limit error instead of exhausting memory.
-- **Unsafe code is confined.** The few places that must call the operating system or C directly (the runtime's C interface, the foreign-function library, process control) are kept in named crates, each unsafe operation with a written justification of why it is sound.
+- **Capabilities are explicit.** A program reaches the file system, the network, the environment, or other programs only through a `HOST` capability that it names. A program that never names `HOST.Exec` cannot start a process.
+- **A policy can narrow what a program may do.** `bni run --sandbox` with `--read-root` and `--write-root` confines file access to named directories, and policy settings narrow the same capabilities for a compiled executable. A policy can only narrow, never widen, what the program was given.
+- **Failures are values, not crashes.** An operation that can fail returns `T OR Error`, and the program decides what to do. Numeric overflow, an index outside a vector, or the use of a released value stop the program with a diagnostic, on both backends, instead of producing an undefined result.
+- **Stale handles are refused.** Native handles for sockets, process results, and address lists carry a *generation number*. Using one after its resource was released returns an error or stops the program; it can never reach a *different* resource that happens to reuse the same slot.
+- **Memory is reclaimed deterministically.** Values are reference counted ([chapter 10](10_memory.md)): a value is freed when its last reference ends, at a known point, so a file or socket is closed promptly and no collector pauses the program.
+- **Network access is narrow by default.** The HTTP client refuses loopback and private-network addresses, so a URL supplied by an attacker cannot be used to reach services inside your network (an attack called *server-side request forgery*). An egress policy can narrow access further, to named schemes, networks, and ports. HTTPS verifies certificates against the operating system's trust store, plus at most one extra CA file you add ([Appendix H](appendix_h_bnweb.md)).
+- **Processes do not outlive their control.** A command run with `HOST.Exec` that exceeds its timeout is ended together with every process it started, and a Ctrl-C that ends the program ends them too.
+- **Resources are bounded.** Queues, request bodies, captured output, address lists, and lookups in flight all have ceilings. Past a ceiling, an operation fails with a limit error instead of exhausting memory.
+- **Unsafe code is confined.** The few places that must call the operating system or C directly (the runtime's C interface, the foreign-function library, process control) are kept in named crates, and each unsafe operation comes with a written explanation of why it is sound.
 
-These are properties the toolchain is built to have; like any property of software, each is only as strong as its tests, and the project tracks the gaps it finds.
+These are properties the toolchain is *built* to have. Like any property of software, each is only as strong as its tests, and the project keeps track of the gaps it finds. Honesty about limits is itself a security property.
 
 ## Architectural Characteristics
 
-- **The specification governs.** The grammar, the semantics and the library contracts are written first; when the toolchain and the specification disagree, the toolchain is fixed.
+A few principles run through the whole design:
+
+- **The specification governs.** The grammar, the meaning of each construct, and the library contracts are written first. When the toolchain and the specification disagree, the toolchain is fixed, not the specification.
 - **One intermediate representation.** Every check and every backend works from the same validated IR.
-- **Deterministic output.** The same source produces the same IR and the same LLVM text every time; nothing depends on the iteration order of a hash table.
-- **No text in the code.** Diagnostic messages and user-visible texts live in catalogs, so they can be reviewed in one place and translated without touching the code.
-- **Standard protocols for tools.** Editors integrate through the Language Server and Debug Adapter protocols, not through plug-ins written for each editor.
+- **Deterministic output.** The same source always produces the same IR and the same LLVM text. Nothing depends on, say, the order in which a hash table happens to store its entries. This makes builds reproducible and bugs repeatable.
+- **No text in the code.** Error messages and other texts the user sees live in *catalogs*, separate data files, so they can be reviewed in one place and translated without touching the code.
+- **Standard protocols for tools.** Editors connect through the Language Server and Debug Adapter protocols, not through plug-ins written separately for each editor.
 
 ## Implementation Trade-offs
 
-Every design above has a price. The main ones:
+In engineering, there is no free lunch. Every design decision in this chapter has a price, and a good engineer knows what it is. Here are the main ones.
 
-**Two backends.** The interpreter starts instantly, needs no C toolchain, and gives the debugger and the language server direct access to a running program. The compiler gives native speed and a single executable to ship. Keeping both costs work: every feature exists twice at its edges, and every change is tested on both. The shared cores and the parity tests are what keep that cost bounded.
+**Two backends.** The interpreter starts instantly, needs no C toolchain, and gives the debugger and the language server direct access to a running program. The compiler gives native speed and a single executable to ship. Keeping both costs work: every feature exists twice at its edges, and every change must be tested on both. Shared cores and parity tests keep that cost under control.
 
-**LLVM text instead of a library binding.** The backend writes LLVM's textual form and hands it to `clang`. Text is simple to generate, to read and to test (`bnc --emit llvm`), and it does not tie the toolchain to one version of LLVM's programming interface. The price is a dependency on an installed `clang` for compilation, and a parse step that a direct binding would avoid.
+**LLVM text instead of a library binding.** The backend writes LLVM's *textual* form and hands it to `clang`, instead of calling LLVM's programming interface directly. Text is simple to generate, to read, and to test (`bnc --emit llvm`), and it does not tie the toolchain to one particular version of LLVM's API, which changes often. The price is that compiling requires an installed `clang`, and an extra parsing step that a direct binding would avoid.
 
-**Reference counting instead of a tracing collector.** ARC frees resources at a predictable point and needs no pauses, which suits programs that hold files, sockets and processes. Its costs are a count update on every copy of a reference, and cycles: two objects that refer to each other are never freed unless one reference is weak (`WEAK`).
+**Reference counting instead of a tracing collector.** ARC frees resources at a predictable point and never pauses, which suits programs that hold files, sockets, and processes. Its costs are a count update on every copy of a reference, and cycles: two objects that refer to each other are never freed unless one reference is `WEAK` ([chapter 10](10_memory.md)).
 
-**Checked arithmetic.** Every integer operation that can overflow is checked, on both backends, as the `Double` example showed. Programs pay a few instructions per operation; in return, overflow is an error with a position instead of a silently wrong number.
+**Checked arithmetic.** Every integer operation that could overflow is checked, on both backends, as the `Double` example showed. Programs pay a few extra instructions per operation. In return, overflow is an error with a position instead of a silently wrong number.
 
-**Generation-checked handles.** Each use of a handle looks it up in a table and compares its generation. That lookup is slower than following a raw pointer, and it is what makes a use after release a reported error instead of a corruption.
+**Generation-checked handles.** Each use of a handle looks it up in a table and compares its generation. That is slower than following a raw pointer, and it is exactly what turns a use-after-release into a reported error instead of memory corruption.
 
-**Bounds everywhere.** Ceilings on queues, bodies and lookups protect the host, and occasionally refuse a legitimate large request; the limits are configuration, documented with each library.
+**Bounds everywhere.** Ceilings on queues, bodies, and lookups protect the host, and once in a while they refuse a legitimate large request. The limits are configurable, and documented with each library.
 
-**Process groups for `HOST.Exec`.** Starting each command in a process group of its own lets a timeout end the whole tree of processes it started. The cost is that the terminal's Ctrl-C no longer reaches the command directly, so the runtime installs a signal handler that ends the groups it started before the program itself ends.
+**Process groups for `HOST.Exec`.** Starting each command in its own process group lets a timeout end the whole tree of processes it started. The cost is that the terminal's Ctrl-C no longer reaches the command directly, so the runtime installs a signal handler that ends the groups it started before the program itself ends.
+
+Notice a pattern in this list. Almost every trade-off gives up a little speed or convenience in exchange for *predictability*: the same behaviour on both backends, errors instead of silent corruption, resources freed at a known moment. That is not an accident. It is the same choice the language makes everywhere, from explicit types to explicit timeouts.
 
 ## Summary
 
-A Basic Next program goes through one front end into a validated intermediate representation, which the interpreter (`bni`, `bnr`) executes and the compiler (`bnc`) translates into LLVM and links with the native runtime. Each capability and library has one core used by both backends, with thin adapters around it, and the test suite requires the two backends to agree. The toolchain treats input and program text as hostile: capabilities are named where they are used, an execution policy can narrow them, failures are values, handles are generation-checked, memory is reference counted, network access is narrow, resources are bounded, and unsafe code is confined and justified. Each of these choices trades some speed or convenience for predictability, and the trade-offs are listed so that they can be weighed rather than discovered.
+* A Basic Next program passes through **one front end** (lexer, parser, checks, lowering) into a **validated intermediate representation**.
+* The **interpreter** (`bni`, `bnr`) executes the IR directly; the **compiler** (`bnc`) translates it into LLVM and links it with the native runtime.
+* Each capability and library has **one core**, used by both backends through thin adapters, and the test suite requires the two backends to agree.
+* The toolchain treats input and program text as **potentially hostile**: capabilities are named, policies can narrow them, failures are values, handles are generation-checked, memory is reference counted, network access is narrow, resources are bounded, and unsafe code is confined.
+* Each of these choices trades some speed or convenience for **predictability**, and the trade-offs are written down so they can be weighed, not discovered by surprise.
+
+The last chapter shows how Basic Next programs can use libraries written in other languages, and how such libraries are loaded safely.
 
 ## References
 

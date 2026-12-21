@@ -2,7 +2,9 @@
 
 [← Previous: Networking](14_networking.md) · [Contents](toc.md)
 
-Basic Next has no threads in the language and gives the reserved word `PARALLEL` no meaning. Work runs concurrently through the `BNDispatch` module: a program creates a *queue* with a bounded number of workers, submits named functions to it with `ASYNC`, and waits for each result with `AWAIT`. Every wait has a timeout, every queue has a size limit, and every failure arrives as an `Error`.
+Every program we have written so far does one thing at a time. It finishes one statement, then starts the next. That is easy to understand, but it can be wasteful. A web server that handles one client at a time makes everyone else wait in line. A program that downloads ten files one after another spends most of its time doing nothing, just waiting for the network. And a modern computer has several processors, most of which sit idle while our program uses only one.
+
+This chapter shows how a program can do several things at once. In Basic Next, this does not come from the core language. There are no *threads* in the language, and the word `PARALLEL` is reserved but has no meaning. Instead, concurrency comes from the `BNDispatch` module. A program creates a *queue* with a limited number of workers, submits named functions to it with `ASYNC`, and waits for each result with `AWAIT`. Every wait has a timeout, every queue has a size limit, and every failure arrives as an `Error`.
 
 ```basic
 IMPORT BNDispatch AS Dispatch
@@ -10,15 +12,51 @@ IMPORT BNDispatch AS Dispatch
 
 ## Concurrency and Parallelism
 
-Two terms are often used interchangeably and are worth separating. *Concurrency* is a property of a program's structure: it consists of several activities, or *tasks*, whose executions overlap in time, so that one may start before another has finished. *Parallelism* is a property of its execution: several of those activities run at the same instant, on different processors. A concurrent program may run on a single processor, with the tasks taking turns, and it then gains responsiveness — one task can wait for the network while another computes — but not speed. On several processors the same program can also run in parallel and finish sooner.
+Two words are often used as if they meant the same thing, but they do not.
 
-Concurrency brings a class of defects that sequential programs do not have. When two tasks access the same data and at least one of them changes it, the result can depend on the exact order in which their steps interleave; such a defect is a *race condition*, and because the interleaving differs from run to run, it may appear rarely and be hard to reproduce. The classical remedy is *mutual exclusion*: a *lock* (or *mutex*) ensures that only one task at a time executes the section of code that touches the shared data, its *critical section* (Dijkstra, 1965). Locks bring a hazard of their own, the *deadlock*, in which each of two tasks holds a lock and waits forever for the other's.
+**Concurrency** is about how a program is *structured*. A concurrent program consists of several activities, called *tasks*, whose lifetimes overlap: one may start before another has finished.
 
-The safest way to avoid these defects is not to share mutable data at all, and to let tasks communicate only through well-defined channels (Hoare, 1978). Basic Next is designed on that principle. Each task works on its own copy of the program's state, tasks exchange values only as arguments and results, and the synchronization objects they do share are provided by the library with explicit timeouts, so that a task waiting for a lock that is never released ends with an error instead of hanging the program.
+**Parallelism** is about how a program *runs*. A program runs in parallel when several of its tasks execute at the very same instant, on different processors.
+
+An everyday example helps. A cook preparing a meal has to boil pasta, fry onions, and set the table. A single cook can do all three *concurrently*: put the water on, chop onions while it heats, set the table while the pasta cooks. Only one thing happens at any instant, but the jobs overlap, and the meal is ready much sooner than if the cook stood and watched the water boil. That is concurrency without parallelism. With *two* cooks, two jobs can happen at the same instant: that is parallelism.
+
+The same is true of programs. On a single processor, a concurrent program takes turns between its tasks. It does not compute faster, but it becomes more *responsive*: one task can wait for the network while another computes. On several processors, the same program can also run in parallel, and finish sooner.
+
+### The Danger: Shared Data
+
+Concurrency brings a kind of bug that sequential programs never have. Imagine two tasks that both add 1 to the same counter. Each one reads the counter, adds 1, and writes it back. If they happen to run at the same time, both may read the value 5, both compute 6, and both write 6. Two additions, but the counter only went up by one.
+
+This is called a **race condition**: the result depends on the exact order in which the steps of the two tasks interleave. And because that order is different on every run, the bug may appear once in a thousand runs, never on your machine, and always during the demo.
+
+The classic remedy is **mutual exclusion**. A *lock* (also called a *mutex*, short for "mutual exclusion") ensures that only one task at a time runs the piece of code that touches the shared data, called the *critical section* (Dijkstra, 1965). Think of the key to a single restroom: whoever holds the key goes in, and everyone else waits.
+
+Locks solve one problem but create another: **deadlock**. Task A holds lock 1 and waits for lock 2. Task B holds lock 2 and waits for lock 1. Each waits for the other, forever. Picture two cars meeting on a narrow bridge, each refusing to back up.
+
+### Basic Next's Approach: Share Nothing
+
+There is a better way to avoid these bugs than being very careful with locks: do not share changeable data at all. Let each task work on its own data, and have tasks communicate only by passing messages through well-defined channels. Tony Hoare described this approach in 1978 in a famous paper, *Communicating Sequential Processes* (Hoare, 1978), and it has influenced many languages since, most visibly Go.
+
+Basic Next is designed on this principle:
+
+* Each task works on **its own copy** of the program's state.
+* Tasks exchange values **only as arguments and results**.
+* The few synchronization objects tasks *do* share (locks, semaphores, and so on) come from the library, and **every wait on them has a timeout**. A task waiting for a lock that is never released gets an error instead of hanging the whole program.
+
+> **Design note: why no threads in the language?**
+>
+> Most languages offer *threads*: several flows of execution that share all of the program's memory. Threads are powerful, but sharing everything by default means that *any* variable could be the site of a race condition, and the compiler cannot help you find which. Decades of experience have shown that even experts get this wrong.
+>
+> Basic Next takes the opposite default: tasks share *nothing* unless you pass them a synchronization object on purpose. This follows two of its principles at once. *Low cognitive load*: when you read a task, you only have to think about its own data. And *small core, broad reach*: concurrency lives in a module, `BNDispatch`, which can grow and improve without changing the language.
 
 ## Tasks, Queues, and Tickets
 
-A task is a function declared `ASYNC FUNCTION`, whose result type is `T OR Error`. `ASYNC queue Fn(args)` submits it to a queue and returns a `Dispatch.Ticket OR Error`; `AWAIT ticket(timeoutMs)` waits for the task and yields its `T OR Error`:
+Here are the three key ideas.
+
+* A **task** is a function declared with `ASYNC FUNCTION`. Its result type is always `T OR Error`, because running work in the background can always fail.
+* A **queue** is a group of *workers* that run tasks. You decide how many workers it has.
+* A **ticket** is what you get back when you submit a task. Like the ticket you get when you leave your coat at a cloakroom, you later hand it back to collect the result.
+
+`ASYNC queue Fn(args)` submits a task to a queue and returns a `Dispatch.Ticket OR Error`. `AWAIT ticket(timeoutMs)` waits for the task to finish, at most `timeoutMs` milliseconds, and gives back its `T OR Error`:
 
 ```basic
 IMPORT BNDispatch AS Dispatch
@@ -64,13 +102,27 @@ FUNCTION Start() AS INTEGER
 END FUNCTION
 ```
 
-`Queue.Concurrent(2)` starts two workers; `Queue.Serial()` starts one, and `Queue.Auto()` one per available processor (see `HOST.NumProcs` in [chapter 12](12_host.md)). Both tasks may run at the same time; `AWAIT` returns each result when it is ready. `queue.Close` cancels pending work and waits for running work to finish; running work is never killed.
+Let us follow what happens.
 
-A task runs on its own copy of the program's state and shares nothing with the code that submitted it. Its arguments are limited to scalars, `STRING`, the temporal types, and the `BNDispatch` classes themselves; its result to `VOID`, `INTEGER`, `FLOAT`, `STRING`, or `BOOLEAN`. A parameter of another type, such as an object or a vector, is a `TYPE_MISMATCH`. A task must be a named function: there are no closures to submit.
+1. `Queue.Concurrent(2)` creates a queue with two workers. (`Queue.Serial()` creates one with a single worker, so its tasks run one after another; `Queue.Auto()` creates one worker per available processor, as reported by `HOST.NumProcs` in [chapter 12](12_host.md).)
+2. Two tasks are submitted. `ASYNC` returns immediately, without waiting, so `Start` gets its two tickets right away while the workers start computing.
+3. `AWAIT small(TIMEOUT_MS)` waits until the first task is done and gives its result. `AWAIT large(...)` does the same for the second. The two tasks may well have run at the same time, one on each worker.
+4. Finally, the tickets and the queue are closed. `queue.Close` cancels any work that has not started yet, and waits for running work to finish. Running work is never killed in the middle, because a task stopped halfway might leave things in a broken state.
+
+### What a Task May Receive and Return
+
+A task runs on its own copy of the program's state and shares nothing with the code that submitted it. That is why there are strict limits on what can cross the boundary:
+
+* **Arguments** may be scalars, `STRING`, the temporal types, and the `BNDispatch` classes themselves.
+* **Results** may be `VOID`, `INTEGER`, `FLOAT`, `STRING`, or `BOOLEAN`.
+
+A parameter of any other type, such as an object or a vector, is a `TYPE_MISMATCH`. Why? An object is shared by reference ([chapter 9](09_classes_and_interfaces.md)). If you could pass one to a task, two tasks would be holding the same object, and we would be right back to shared data and race conditions. The type rules close that door at compile time.
+
+A task must also be a *named* function. There are no closures to submit ([chapter 5](05_functions.md)), which means a task can never secretly capture a variable from the code that started it.
 
 ## Output of a Task
 
-A task may print. Because it shares no output writer with the code that submitted it, what it writes with `PRINT` and `EPRINT` is held and forwarded to the program's streams when an `AWAIT` collects the task:
+A task may print. But since it shares nothing with the code that submitted it, not even the output stream, what it writes with `PRINT` and `EPRINT` is held back and passed on to the program's real output when an `AWAIT` collects the task:
 
 ```basic
 ASYNC FUNCTION Count(limit AS INTEGER) AS INTEGER OR Error
@@ -102,24 +154,28 @@ task warning: nothing to count past 3
 result: 3
 ```
 
-`ASYNC Count(3)` without a queue submits the task to the runtime's own worker pool and needs no import; it yields the built-in `Task` handle. The rules for a task's output are these:
+Notice that `ASYNC Count(3)` has no queue. Without a queue, the task goes to the runtime's own built-in pool of workers, with no import needed, and you get back the built-in `Task` handle instead of a `Dispatch.Ticket`. That is handy for simple cases.
 
-* Within one task, output keeps the task's order, standard output and standard error alike, so its `EPRINT` follows what it printed before.
-* The output of different tasks, and of a task relative to the code that submitted it, has no specified order.
-* Output of a finished task that no `AWAIT` collected is forwarded when the program ends; it is not lost.
-* Held output keeps at most the task's last 256 KiB. When a task writes more, its oldest lines are dropped first, and one line on standard error, written before the kept output, says how many bytes were dropped.
+The output appears in a sensible order: "submitted" first, then the task's lines when `AWAIT` collects it. The rules are:
 
-The last rule keeps a task that prints in a long loop from holding an unbounded amount of memory. A task that printed 300 lines of 1,024 characters, about 300 KiB, is forwarded as this line on standard error followed by its last 255 lines:
+* **Within one task**, output keeps the task's own order, for standard output and standard error alike.
+* **Between different tasks**, or between a task and the code that submitted it, there is no guaranteed order. Tasks run concurrently, so asking which printed "first" has no fixed answer.
+* **Nothing is lost.** Output of a finished task that no `AWAIT` ever collected is passed on when the program ends.
+* **Held output is limited** to the task's last 256 KiB. If a task writes more, its oldest lines are dropped first, and a line on standard error, written before the kept output, says how many bytes were dropped.
+
+That last rule keeps a task that prints inside a long loop from eating unlimited memory. A task that printed 300 lines of 1,024 characters, about 300 KiB, is passed on as this line on standard error, followed by its last 255 lines:
 
 ```
 46125 earlier bytes of output were dropped; the last 262144 bytes were kept
 ```
 
-A task that must report a large volume of data writes it to a file ([chapter 13](13_files.md)) or returns it as its result, and keeps its printed output for messages.
+The lesson: use printing in a task for *messages*. A task that must produce a large amount of data should write it to a file ([chapter 13](13_files.md)) or return it as its result.
 
 ## Coordinating Tasks
 
-Because tasks share no state, they coordinate through objects of `BNDispatch` passed as arguments: a `Mutex`, a `Semaphore`, a `Group`, a `Barrier`, a `Queue`, or a `Ticket` passed to a task names the same object in the worker. Here two tasks take turns on one mutex:
+Tasks share no state, but sometimes they must coordinate: take turns using a printer, wait until all of them have reached a certain point, limit how many use a resource at once. For this, `BNDispatch` provides synchronization objects: `Mutex`, `Semaphore`, `Group`, `Barrier`, as well as `Queue` and `Ticket`. These objects are the one exception to "share nothing". When you pass one to a task as an argument, the task receives the *same* object, not a copy, because sharing is its whole purpose.
+
+Here two tasks take turns with one mutex:
 
 ```basic
 IMPORT BNDispatch AS Dispatch
@@ -156,17 +212,26 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-The two `task ... holds the lock` lines appear in either order, because the tasks run concurrently; `both done` is always last, because `Join` waits for every ticket. A mutex is not re-entrant, and a task that ends while holding one releases it.
+The two `task ... holds the lock` lines can appear in either order, because the tasks run concurrently and either may get the lock first. But `both done` is always last, because `Join` waits for every ticket in the queue.
+
+Look at `lock.Lock(LOCK_TIMEOUT_MS)`. Even taking a lock has a timeout. If something goes wrong and the lock is never released, the task gets an `Error` after one second instead of waiting forever. That turns a deadlock, the hardest kind of concurrency bug to find, into an ordinary error with a message.
+
+Two more rules make locks safer:
+
+* A mutex is **not re-entrant**: a task that already holds it cannot lock it again. Trying would mean waiting for itself.
+* A task that **ends while holding a mutex releases it** automatically. A task that fails halfway through cannot leave a lock stuck forever.
 
 ## Bounds
 
-To prevent resource exhaustion and unbounded waits:
+Every resource in `BNDispatch` has an explicit limit, so that no program can exhaust the machine or wait forever by accident:
 
-* a concurrent queue has 1 through 64 workers;
-* a queue holds at most 1024 pending tickets (more is `Dispatch.SATURATED`);
-* every timeout is 1 through 60,000 milliseconds; an `AWAIT` timeout written as a literal outside that range is the compile-time error `AWAIT_TIMEOUT`;
-* a wait that runs past its timeout returns an `Error` with `Code` `Dispatch.TIMEOUT`;
-* a task's held output keeps at most its last 256 KiB.
+* A concurrent queue has 1 to 64 workers.
+* A queue holds at most 1024 pending tickets. Submitting more returns `Dispatch.SATURATED`.
+* Every timeout is between 1 and 60,000 milliseconds (one minute). An `AWAIT` timeout written as a literal outside that range is the compile-time error `AWAIT_TIMEOUT`.
+* A wait that runs past its timeout returns an `Error` with `Code` `Dispatch.TIMEOUT`.
+* A task's held output keeps at most its last 256 KiB.
+
+Why a limit on the queue? Imagine a server that submits a task for every incoming request. If requests arrive faster than workers can handle them, an unlimited queue would grow until the machine ran out of memory. A limited queue says "no" early, with `SATURATED`, and the program can decide what to do, such as asking the client to try again later. Engineers call this *back-pressure*, and it is one of the keys to building systems that stay up under heavy load.
 
 The classes, their members, and the error codes are listed in [Appendix M](appendix_m_bndispatch.md).
 
@@ -179,9 +244,15 @@ The classes, their members, and the error codes are listed in [Appendix M](appen
 
 ## Summary
 
-Concurrency in Basic Next is provided by a module, `BNDispatch`, rather than by the language: there are no threads and no mutable state shared between tasks. A task is a named `ASYNC FUNCTION`. `ASYNC queue Fn(args)` submits it to a queue with a fixed number of workers and returns a ticket, and `AWAIT ticket(ms)` waits for its result as `T OR Error`. Tasks run on their own copy of the program's state and coordinate only through the `BNDispatch` objects — mutexes, semaphores, groups, barriers — passed to them as arguments. Every bound, from the number of workers to the length of a queue, is explicit, and every wait has a timeout, so a stalled task produces an error instead of a stalled program.
+* **Concurrency** is about structure (tasks that overlap); **parallelism** is about execution (tasks running at the same instant).
+* Shared, changeable data leads to **race conditions**; locks prevent them but risk **deadlock**. The safest approach is to **share nothing**.
+* Basic Next has no threads. Concurrency comes from the `BNDispatch` module.
+* A **task** is a named `ASYNC FUNCTION` returning `T OR Error`. `ASYNC queue Fn(args)` submits it and returns a **ticket**; `AWAIT ticket(ms)` waits for its result.
+* Tasks run on **their own copy** of the program's state. Only simple values cross the boundary, plus the `BNDispatch` synchronization objects, which are shared on purpose.
+* A task's output is held and passed on when it is collected.
+* **Every limit is explicit and every wait has a timeout**, so a stuck task produces an error, not a stuck program.
 
-The last chapter of the book turns from writing programs to finding out why one does not behave as expected.
+The next chapter turns from writing programs to a skill every programmer needs: finding out why a program does not do what you expected.
 
 ## References
 

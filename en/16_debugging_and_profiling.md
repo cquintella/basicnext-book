@@ -2,45 +2,76 @@
 
 [← Previous: Concurrency](15_concurrency.md) · [Contents](toc.md)
 
-*Debugging* is the activity of locating and correcting the cause of a program's incorrect behaviour. Its difficulty lies in the distance between a *failure*, the wrong output that is observed, and the *defect* in the text that produced it: by the time a wrong value is printed, the statement that computed it may have run long before, in another function. A *debugger* narrows that distance by letting the programmer observe the program while it runs. Its basic tools are few. A *breakpoint* marks a line at which execution pauses. *Stepping* then runs the program one statement at a time, either entering the functions it calls (*step into*) or treating each call as one step (*step over*). While the program is paused, the debugger shows the *call stack*, the chain of active function calls that led to the current line, each with its own parameters and locals, and lets the programmer inspect the value of any binding (Zeller, 2009).
+Every programmer writes bugs. The difference between a beginner and an expert is not that the expert writes fewer of them (although they do), but that the expert finds them faster. This chapter is about the tools and habits that help.
 
-*Profiling* answers a different question: not why a program is wrong, but where it spends its time. A *profiler* measures how often each function is called and how long it runs, so that optimization effort goes where it can matter instead of where it is guessed to matter.
+## Failures, Defects, and Debuggers
 
-Debugging in Basic Next is built around an industry-standard foundation: the **Debug Adapter Protocol (DAP)**. Rather than requiring developers to learn a proprietary debugger tool or interface, Basic Next provides an in-process DAP server through the interpreter:
+*Debugging* means finding and fixing the cause of a program's wrong behaviour. What makes it hard is the distance between two things:
+
+* the **failure**: the wrong result you can *see*, such as a wrong number on the screen;
+* the **defect**: the mistake in the code that *caused* it.
+
+By the time a wrong value is printed, the line that computed it may have run long before, in a different function, in a different file. Debugging is the work of tracing your way back from the failure to the defect.
+
+The worst way to do this is by guessing: change something, run again, see whether it helped. The best way is to treat it like a scientist (Zeller, 2009):
+
+1. **Observe** the failure carefully. What exactly is wrong?
+2. **Form a hypothesis** about the cause. "I think `total` is already wrong before the loop ends."
+3. **Test it** with an experiment that could prove it false: look at `total` at that point.
+4. **Refine** the hypothesis based on what you see, and repeat until you have found the defect.
+
+The tool that makes step 3 easy is a *debugger*. It lets you watch the program while it runs, and its basic ideas are few:
+
+* A **breakpoint** marks a line where the program will pause.
+* **Stepping** then runs the program one statement at a time. *Step into* follows a call into the function being called; *step over* treats the whole call as a single step; *step out* runs until the current function returns.
+* While the program is paused, the debugger shows the **call stack**: the chain of function calls that led to the current line, each with its own parameters and local variables. You can look at the value of any variable in any of them.
+
+*Profiling* answers a different question. Not "why is my program wrong?" but "where does my program spend its time?" A *profiler* measures how often each function is called and how long it runs. That matters because programmers are famously bad at guessing where their programs are slow. Measure first, then optimize what the measurements show.
+
+## The Debug Adapter Protocol
+
+Basic Next does not come with a debugger window of its own. Instead, it speaks a standard language that most modern editors already understand: the **Debug Adapter Protocol** (DAP). The interpreter contains a DAP server, started with:
 
 ```shell
 bni dap
 ```
 
-In everyday development the interpreter (`bni`) serves as the primary development and debugging environment. Through `bni dap`, any modern editor or IDE—including Visual Studio Code, Neovim, Vim, and Helix—connects directly to the running program over standard I/O, providing interactive line-by-line debugging, breakpoint management, stack inspection, and variable watches.
+Through `bni dap`, editors such as Visual Studio Code, Neovim, Vim, and Helix connect to the running program and give you breakpoints, stepping, the call stack, and variable inspection, all inside the editor you already use.
 
----
+> **Design note: why a standard protocol instead of our own debugger?**
+>
+> Years ago, every language needed its own debugger, and every editor needed its own plugin for every debugger. With *M* languages and *N* editors, that is *M × N* pieces of work, and most combinations never got done. DAP, first designed by Microsoft and now an open standard, breaks this problem in two: each language writes one *adapter*, each editor writes one *client*, and any client works with any adapter. That is *M + N* pieces of work.
+>
+> For Basic Next, it means one small, well-tested piece of code gives debugging in every editor that speaks DAP, now and in the future. It is the same idea as `HOST` capabilities: target a standard interface, not a particular vendor.
+
+In everyday work, the interpreter (`bni`) is the main place to develop and debug. Compiled programs can be debugged too, as shown later in this chapter.
 
 ## How `bni dap` Works
 
-The Debug Adapter Protocol (originally designed by Microsoft and now an open standard) decouples editor user interfaces from runtime debuggers using JSON-RPC messages framed with `Content-Length` headers over `stdin` and `stdout`.
+You do not need to know this to use a debugger, but it helps to understand what is happening. DAP messages are JSON, sent over the adapter's standard input and output, each preceded by a `Content-Length` header that says how long it is.
 
-When an editor launches a debugging session:
-* The editor spawns `bni dap` as a child process.
-* The editor sends an `initialize` request and receives the adapter's capabilities.
-* The developer's breakpoints are transmitted via `setBreakpoints` before execution starts.
-* The editor sends a `launch` request pointing to the entry file (e.g. `program.bn`).
-* The interpreter (`bn_interp`) pauses execution whenever an active breakpoint line is reached or during single-step operations (`next`, `stepIn`, `stepOut`).
-* While paused, the editor queries the call stack (`stackTrace`), scope boundaries (`scopes`), and current runtime bindings (`variables`).
+When you start a debugging session in your editor:
+
+* The editor starts `bni dap` as a child process.
+* It sends an `initialize` request and learns what the adapter can do.
+* It sends your breakpoints with `setBreakpoints`, before the program starts.
+* It sends a `launch` request naming the entry file (for example, `program.bn`).
+* The interpreter pauses whenever it reaches a line with a breakpoint, or after each single step (`next`, `stepIn`, `stepOut`).
+* While the program is paused, the editor asks for the call stack (`stackTrace`), the scopes of each frame (`scopes`), and the variables in each scope (`variables`), and shows them to you.
 
 ---
 
 ## Visual Studio Code Integration
 
-Visual Studio Code provides first-class support for `bni dap` via the official extension or through a project-level launch configuration.
+Visual Studio Code supports `bni dap` either through the official extension or through a launch configuration in your project.
 
 ### Extension Setup
 
-The official extension repository is [cquintella/basicnext-vscode](https://github.com/cquintella/basicnext-vscode). When installed, it registers Basic Next syntax highlighting, runs `bni check` diagnostics in the Problems pane, and wires the DAP provider automatically.
+The official extension is at [cquintella/basicnext-vscode](https://github.com/cquintella/basicnext-vscode). Once installed, it adds Basic Next syntax highlighting, shows the results of `bni check` in the Problems pane, and sets up debugging automatically. For most people, this is all that is needed.
 
 ### Manual Launch Configuration (`launch.json`)
 
-To configure debugging in any VS Code workspace without external extensions, create `.vscode/launch.json`:
+To set up debugging in a VS Code workspace by hand, create `.vscode/launch.json`:
 
 ```json
 {
@@ -57,7 +88,7 @@ To configure debugging in any VS Code workspace without external extensions, cre
 }
 ```
 
-If using a generic DAP launcher (such as Mock Debug or an executable adapter configuration):
+If you use a generic DAP launcher (such as Mock Debug, or an executable adapter configuration), point it at `bni dap` directly:
 
 ```json
 {
@@ -87,19 +118,19 @@ If using a generic DAP launcher (such as Mock Debug or an executable adapter con
   * **Step Out (`Shift+F11`):** Resumes execution until the current function returns to its caller.
   * **Continue (`F5`):** Resumes free execution until the next breakpoint or program completion.
   * **Restart (`Ctrl+Shift+F5` / `Cmd+Shift+F5`):** Terminates and re-launches the program cleanly.
-* **Variable Inspection:** The **Variables** panel displays all active local bindings in the current stack frame, their static types (`INTEGER`, `STRING`, `FLOAT`, alternative unions, etc.), and their current evaluated values.
-* **Call Stack:** The **Call Stack** panel displays the active call hierarchy with function names and source line numbers. Clicking any ancestor frame displays that frame's local variables.
-* **Program Output:** What the program writes appears in the **Debug Console** in the order it was written, before the editor shows the next stop. `PRINT` output arrives as standard output and `EPRINT` output as standard error, which the editor usually shows in another colour. When the editor runs the program in its integrated terminal, `PRINT` and `INPUT()` use that terminal; `EPRINT` still goes to the Debug Console, so messages stay apart from the program's own text.
+* **Variable Inspection:** The **Variables** panel shows every local variable in the current stack frame, with its declared type (`INTEGER`, `STRING`, `FLOAT`, alternative types, and so on) and its current value.
+* **Call Stack:** The **Call Stack** panel shows the chain of active calls, with function names and line numbers. Click any frame to see that frame's local variables.
+* **Program Output:** What the program writes appears in the **Debug Console**, in the order it was written, before the editor shows the next stop. `PRINT` output arrives as standard output and `EPRINT` output as standard error, which the editor usually shows in another colour. When the editor runs the program in its integrated terminal, `PRINT` and `INPUT()` use that terminal, while `EPRINT` still goes to the Debug Console, so messages stay apart from the program's own text ([chapter 12](12_host.md#hostconsole)).
 
 ---
 
 ## Neovim Integration (`nvim-dap`)
 
-In Neovim, debugging is powered by [`mfussenegger/nvim-dap`](https://github.com/mfussenegger/nvim-dap), the standard DAP client for Lua-configured Neovim setups.
+In Neovim, debugging is provided by [`mfussenegger/nvim-dap`](https://github.com/mfussenegger/nvim-dap), the standard DAP client for Neovim.
 
 ### Configuration (`init.lua`)
 
-Add the adapter and language configuration to your Neovim configuration:
+Tell `nvim-dap` how to start the adapter, and how to launch a Basic Next file:
 
 ```lua
 local dap = require('dap')
@@ -139,7 +170,7 @@ end, { desc = 'Debug: Set Conditional Breakpoint' })
 
 ### Visual UI with `nvim-dap-ui`
 
-For a multi-window layout with watches, scopes, stacks, and console windows matching graphical IDEs, combine `nvim-dap` with [`rcarriga/nvim-dap-ui`](https://github.com/rcarriga/nvim-dap-ui):
+For a layout with separate windows for watches, scopes, the stack, and the console, like a graphical IDE, add [`rcarriga/nvim-dap-ui`](https://github.com/rcarriga/nvim-dap-ui):
 
 ```lua
 local dap, dapui = require('dap'), require('dapui')
@@ -161,7 +192,7 @@ end
 
 ## Classic Vim Integration (`vimspector`)
 
-In classic Vim 8+ or Neovim without Lua, the standard graphical debugging plugin is [`puremourning/vimspector`](https://github.com/puremourning/vimspector).
+In classic Vim 8 or later, or Neovim without Lua, the usual debugging plugin is [`puremourning/vimspector`](https://github.com/puremourning/vimspector).
 
 Create a `.vimspector.json` file in your workspace root:
 
@@ -184,13 +215,13 @@ Create a `.vimspector.json` file in your workspace root:
 }
 ```
 
-In Vim, pressing `<F5>` initializes `bni dap`, opens split windows for variables, watches, and stack traces, and controls execution using standard Vimspector shortcuts.
+In Vim, pressing `<F5>` starts `bni dap` and opens windows for variables, watches, and the stack trace. The usual Vimspector shortcuts control execution.
 
 ---
 
 ## Helix Integration
 
-The [Helix editor](https://helix-editor.com/) features built-in DAP support without requiring external plugins.
+The [Helix editor](https://helix-editor.com/) has DAP support built in, with no plugins needed.
 
 Add the following to your `~/.config/helix/languages.toml`:
 
@@ -226,31 +257,31 @@ In Helix, you can use:
 
 ## Debugging Compiled Native Binaries (`bnc`)
 
-While `bni dap` covers 95% of everyday development and unit testing, compiled native binaries produced by `bnc` operate at machine level.
+`bni dap` covers almost all everyday development and testing. Sometimes, though, you need to look at the compiled program itself, for example when a bug only appears in the native executable, or when you want to measure its real performance.
 
-* **Current Status:** Binaries compiled with `bnc -o <output>` link directly against the native runtime library (`bn_rt`) and are executable system binaries (Mach-O, ELF, or Windows PE).
-* **Native Tooling:** Because they are native executables, external performance and diagnostics tools—including **Instruments** (macOS), **perf** (Linux), **Valgrind**, and **AddressSanitizer**—can analyze execution traces and memory profiles directly.
-* **Native Debuggers:** `bnc -g` adds source-level debug information: one entry per function, with the Basic Next name, and a line and column for every instruction. On Linux and macOS it is DWARF (on macOS, `clang` also writes a `.dSYM` bundle next to the executable); on Windows the linker writes a PDB. A debugger can then stop at a line of a `.bn` file:
+Programs compiled with `bnc -o <output>` are ordinary native executables for the platform (Mach-O on macOS, ELF on Linux, PE on Windows), linked with the Basic Next runtime library, `bn_rt`. Because they are ordinary executables, the platform's own tools work on them: **Instruments** on macOS, **perf** on Linux, **Valgrind**, and **AddressSanitizer** can all analyze their execution and memory use.
 
-  ```sh
-  $ bnc -g --opt none app.bn -o app
-  $ lldb ./app
-  (lldb) breakpoint set -f app.bn -l 12
-  (lldb) run
-  ```
+To use a native debugger such as `lldb` or `gdb`, compile with `bnc -g`. This adds *debug information*: a record that connects each machine instruction back to a line and column of your `.bn` file, and each function back to its Basic Next name. On Linux and macOS the format is DWARF (on macOS, `clang` also writes a `.dSYM` bundle next to the executable); on Windows, the linker writes a PDB file. With it, a debugger can stop at a line of a `.bn` file:
 
-  Use `--opt none` while debugging: with optimization, the code of a line can be folded away or moved, and a breakpoint on it may never stop. Without `-g`, the executable carries no Basic Next debug information.
+```sh
+$ bnc -g --opt none app.bn -o app
+$ lldb ./app
+(lldb) breakpoint set -f app.bn -l 12
+(lldb) run
+```
+
+Use `--opt none` while debugging. An *optimizing* compiler rearranges your code to make it faster: it may merge lines, move them, or remove them entirely if their result is never used. That is great for speed but confusing for debugging, because a breakpoint on a line that was optimized away may never stop. Without `-g`, the executable carries no Basic Next debug information at all.
 
 ---
 
 ## Inspecting Reference Counts (ARC)
 
-Both toolchains count references in the same ARC core of the runtime ([chapter 10](10_memory.md)), so every view below shows the same objects and counts for `bni` and for a `bnc` executable.
+In [chapter 10](10_memory.md) we learned that objects are freed when their reference count reaches zero. When a destructor runs too early, too late, or never, you want to *see* the counts. Both toolchains count references in the same part of the runtime, so every view below shows the same objects and counts, whether you run with `bni` or a `bnc` executable.
 
-* **Variables panel (`bni dap`):** an object shows its class, its id, and its strong count, for example `Tag#0 (strong 2)`. Expanding it lists its fields and an `[arc]` entry with the id, the strong count, and the generation of its slot. A weak binding shows `→ Tag#0 (alive)` while its object lives and `→ dead (NULL)` after.
-* **ARC scope (`bni dap`):** next to **Locals**, the **ARC** scope lists every live object, one line each (`#0  Tag (strong 2)`).
+* **Variables panel (`bni dap`):** an object shows its class, its id, and its strong count, for example `Tag#0 (strong 2)`. Expanding it lists its fields and an `[arc]` entry with the id, the strong count, and the generation of its slot. A weak reference shows `→ Tag#0 (alive)` while its object lives, and `→ dead (NULL)` afterwards.
+* **ARC scope (`bni dap`):** next to **Locals**, the **ARC** scope lists every live object, one per line (`#0  Tag (strong 2)`).
 * **Debug console (`bni dap`):** `:arc` lists the live objects; `:arc <variable>` shows the record of the object a variable holds.
-* **Trace (both toolchains):** with `BN_ARC_TRACE=1`, every retain, release, and destruction is written to standard error with its source line and column. For this program:
+* **Trace (both toolchains):** with the environment variable `BN_ARC_TRACE=1`, every retain (count goes up), release (count goes down), and destruction is written to standard error, with its source line and column. For this program:
 
   ```basic
   FUNCTION Start() AS VOID
@@ -274,8 +305,8 @@ Both toolchains count references in the same ARC core of the runtime ([chapter 1
   arc destroy Tag#1 strong=0 at 10:5
   ```
 
-  `b` is released before `a` at the end of `Start`: locals go in reverse declaration order. Standard output is unchanged, so a trace never mixes with the program's own output.
-* **Native debuggers (`bnc -g`):** the runtime exports two functions a debugger can call. `bn_rt_arc_dump()` prints the live objects to standard error, and `bn_rt_arc_info(id)` prints one:
+  Read it line by line and you can see every rule from chapter 10 at work. The first tag is created with a count of 1, then `b` makes it 2. Assigning a new tag to `a` releases the old one back to 1, because `b` still holds it. At the end of `Start`, `b` is released before `a`, in reverse order of declaration, and each object is destroyed as its count reaches zero. The trace goes to standard error, so it never mixes with the program's own output.
+* **Native debuggers (`bnc -g`):** the runtime exports two functions that a debugger can call. `bn_rt_arc_dump()` prints all live objects to standard error, and `bn_rt_arc_info(id)` prints one:
 
   ```sh
   $ bnc -g --opt none app.bn -o app
@@ -293,33 +324,34 @@ Both toolchains count references in the same ARC core of the runtime ([chapter 1
 
 ## Execution Tracing and Profiling (`bni run`)
 
-Beyond interactive debugging with DAP and native debugging with `bnc -g`, the interpreter provides built-in facilities for observational execution analysis without pausing program flow.
+A debugger pauses the program so you can look around. Sometimes you would rather let it run at full speed and examine a record afterwards. The interpreter offers two ways to do that.
 
 ### Structured Event Tracing (`--trace-events`)
 
-Basic Next includes an event-driven tracing mechanism that streams granular runtime events in NDJSON format (Newline Delimited JSON):
+`--trace-events` writes a detailed log of what the program did, one event per line, in NDJSON format (*newline-delimited JSON*: each line is a complete JSON object):
 
 ```shell
 bni run --trace-events app.trace.ndjson app.bn
 ```
 
-The first line of the trace file is a `Metadata` header with the toolchain version, the program and the start time in seconds; each later line is one execution event with its source span, call depth, and contextual payload:
-* **FunctionEntry / FunctionReturn:** Emitted when invoking or returning from functions, recording function names, argument values, and return values.
-* **LineChange / Statement:** Emitted as the interpreter transitions across source locations and statements.
-* **VariableWrite / VariableRead:** Emitted when local variables are bound, modified, or evaluated.
-* **ErrorThrown:** Emitted once when the program ends with an error it did not handle, recording its code and message.
+The first line is a `Metadata` header with the toolchain version, the program, and the start time. Each following line is one event, with its source location, call depth, and details:
 
-The resulting NDJSON stream can be consumed by external visualization tools, log aggregators, or automated regression analyzers.
+* **FunctionEntry / FunctionReturn:** a function was called or returned, with its name, argument values, and return value.
+* **LineChange / Statement:** execution moved to a new line or statement.
+* **VariableWrite / VariableRead:** a local variable was set, changed, or read.
+* **ErrorThrown:** the program ended with an error it did not handle, with its code and message.
+
+Because the format is plain JSON lines, the log can be fed to visualization tools, log collectors, or scripts that check a program's behaviour automatically. It is especially useful for a bug you cannot reproduce under a debugger: record a run once, then study it at leisure.
 
 ### Function Profiling (`--profile`)
 
-To identify execution bottlenecks and analyze time distribution across functions, `bni run` provides a built-in profiler:
+To find out where a program spends its time, `bni run` has a built-in profiler:
 
 ```shell
 bni run --profile table app.bn
 ```
 
-When execution completes, a profile table is printed to standard error displaying call counts, self time (time spent strictly inside the function excluding callees), and cumulative time:
+When the program ends, a table is printed to standard error, showing for each function how many times it was called, its *self* time (time spent in the function itself, not counting functions it called), and its *total* time (including them):
 
 ```text
 Function             Calls       Self (ms)      Total (ms)
@@ -329,7 +361,9 @@ ProcessDataset           1            1.20           13.65
 Start                    1            0.05           13.70
 ```
 
-For programmatic ingestion or CI pipeline assertions, emit the profile summary in JSON format:
+Read this table from the top. `ComputeFibonacci` was called 10,946 times and accounts for almost all of the time. That is where to look: perhaps it computes the same values over and over, and could remember them instead. Making `Start` faster, on the other hand, would gain almost nothing. This is the whole point of profiling: it tells you where effort pays off.
+
+For automated tools, or to check performance in a continuous-integration pipeline, the profile can also be written as JSON:
 
 ```shell
 bni run --profile json app.bn
@@ -339,15 +373,20 @@ bni run --profile json app.bn
 
 ## Best Practices for Debugging
 
-* **Leverage Checked Conversions:** Basic Next arithmetic is checked against overflow by default. When an unexpected numeric trap occurs during execution, set a breakpoint prior to the calculation and inspect variable values using the Variables panel.
-* **Inspect Alternative Types:** For functions returning `T OR Error`, step immediately after the call and observe the narrowed type in the debugger scope before and after `IF result IS Error`.
-* **Zero-Warning Diagnostics First:** Always ensure `bni check <file.bn>` reports zero diagnostics before starting an interactive debug session. The debugger assumes syntactically and semantically valid source code.
+* **Start with zero diagnostics.** Make sure `bni check <file.bn>` reports nothing before you start a debugging session. The debugger assumes the program is valid, and a compiler message is the cheapest bug report you will ever get.
+* **Let the checks help you.** Basic Next checks arithmetic for overflow, indexes for bounds, and alternatives for narrowing. When one of these checks stops the program, it stops at the exact line where things went wrong. Set a breakpoint just before that line and look at the values in the Variables panel. The defect is usually close by.
+* **Watch alternative types.** For a function that returns `T OR Error`, step to just after the call and look at the value. Then step past `IF result IS Error` and watch how the debugger shows the narrowed type.
+* **Think before you step.** Before each step, predict what you expect to see. When reality differs from your prediction, you have learned something. That is the scientific method from the start of this chapter, applied one line at a time.
 
 ## Summary
 
-Debugging in Basic Next rests on standard protocols rather than on a debugger of its own. `bni dap` serves the Debug Adapter Protocol, so VS Code, Neovim, Vim, and Helix can set breakpoints, step through a program, and inspect its variables and reference counts. A native executable built with `bnc -g` carries debug information for the platform's own debuggers, and `--opt none` keeps the generated code close to the source while debugging. For questions of behaviour and performance rather than correctness, `bni run --trace-events` records runtime events as NDJSON, and `--profile` reports how many times each function was called and where the time was spent.
+* Debugging is tracing a **failure** back to its **defect**. Treat it like an experiment: observe, form a hypothesis, test, refine.
+* A **debugger** pauses at **breakpoints**, **steps** through the code, and shows the **call stack** and variables. A **profiler** shows where time is spent.
+* Basic Next speaks the standard **Debug Adapter Protocol** through `bni dap`, so VS Code, Neovim, Vim, and Helix can all debug Basic Next programs, including their reference counts.
+* Native executables built with `bnc -g` carry debug information for platform debuggers. Use `--opt none` while debugging.
+* `bni run --trace-events` records runtime events as NDJSON, and `--profile` shows how often each function was called and where the time went.
 
-The appendices that follow are reference material, to be consulted rather than read in order.
+The next chapter looks inside the toolchain itself, at how a Basic Next program travels from source text to running code.
 
 ## References
 
