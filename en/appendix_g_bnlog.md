@@ -45,6 +45,8 @@ Why filter instead of deleting the debug lines from the code? Because the day yo
 
 Notice also that every call returns `VOID OR Error`. Writing a log line is I/O, and I/O can fail: the disk fills up, the pipe closes. Basic Next does not hide that failure.
 
+Pass an `Error` value to `LogError(level, failure)` to put its message in the record and derive the syslog message ID from its domain and code. `SetSyslogOptions` sets the facility and can add structured metadata under your enterprise number. Leave cause disclosure disabled when the cause may contain details that should stay out of the log.
+
 ## Access logs
 
 Web servers keep a special kind of log: one line per HTTP request. The most common layout is the Apache Combined Log Format, and many analysis tools read it directly. To write one, fill a `Log.Apache` value and pass it to `Access`:
