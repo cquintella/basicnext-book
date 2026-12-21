@@ -2,15 +2,27 @@
 
 [← Previous: Appendices](appendices.md) · [Contents](toc.md)
 
-This appendix is the reading manual for every reserved word. A command entry opens with the form you write, then says what that form does. Words that are not commands state only their role. The normative registry, including which spellings exist and which diagnostic a collision produces, is [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/keywords.md). Grammar is [`0.7.ebnf`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/0.7.ebnf); behaviour is [`0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/0.7.md).
+A *keyword* (or *reserved word*) is a word that the language keeps for itself. `IF`, `FOR` and `FUNCTION` mean something fixed, so you cannot use them as names for your own variables or functions.
 
-In a form, a word in uppercase is written as shown. A lowercase word is a placeholder you replace. Square brackets mark an optional part. An ellipsis repeats the preceding part. A form is the shape of the command, not a whole program.
+This appendix is the reading manual for every reserved word. It is a reference, not a tutorial: each entry is short and points to the chapter that teaches the idea. A command entry opens with the form you write, then says what that form does. Words that are not commands state only their role. The normative registry, including which spellings exist and which diagnostic a collision produces, is [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/keywords.md). Grammar is [`0.7.ebnf`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/0.7.ebnf); behaviour is [`0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/0.7.md).
 
-When the grammar places two reserved words together, they are one construct and one entry here. `END FUNCTION` closes a function. It is not the entry for `END` followed by the entry for `FUNCTION`. The same rule covers `END IF`, `END FOR`, `END WHILE`, `END REPEAT`, `END CLASS`, `END STRUCT`, `END INTERFACE`, `ELSE IF`, `FOR EACH`, `EXIT FOR`, `EXIT WHILE`, `EXIT REPEAT`, `CONTINUE FOR`, `CONTINUE WHILE`, `CONTINUE REPEAT`, `POINTER TO`, `ASYNC FUNCTION`, `FUNCTION CONSTRUCTOR`, `FUNCTION DESTRUCTOR`, `EXPORT IMPORT`, and `AS WEAK`. Each half stays reserved, so neither word can be a name.
+The forms use a small notation, the same kind you find in most language manuals:
 
-A keyword in a program is written in uppercase: `FOR`, `IF`, `WHILE`. The specification makes the same letters in any other ASCII case (`for`, `For`, `fOR`) a reserved identifier, which may not name a binding, a constant, a function, a class, a struct, an interface, or a member, and assigns that collision the diagnostic `RESERVED_IDENTIFIER`. The 0.6.10 toolchain does not yet enforce this: such names compile. Avoid them by convention.
+- A word in uppercase is written exactly as shown.
+- A lowercase word is a placeholder you replace, such as `name` or `expression`.
+- Square brackets `[ ]` mark an optional part.
+- An ellipsis `…` means the preceding part may repeat.
 
-Writing the uppercase keyword where a name belongs is a syntax error. `bni check` reports it before any later analysis:
+A form is the shape of the command, not a whole program.
+
+When the grammar places two reserved words together, they form one construct and get one entry here. `END FUNCTION` closes a function; you should not read it as the entry for `END` followed by the entry for `FUNCTION`. The same rule covers `END IF`, `END FOR`, `END WHILE`, `END REPEAT`, `END CLASS`, `END STRUCT`, `END INTERFACE`, `ELSE IF`, `FOR EACH`, `EXIT FOR`, `EXIT WHILE`, `EXIT REPEAT`, `CONTINUE FOR`, `CONTINUE WHILE`, `CONTINUE REPEAT`, `POINTER TO`, `ASYNC FUNCTION`, `FUNCTION CONSTRUCTOR`, `FUNCTION DESTRUCTOR`, `EXPORT IMPORT`, and `AS WEAK`. Each half stays reserved, so neither word can be a name.
+
+A keyword in a program is written in uppercase: `FOR`, `IF`, `WHILE`. The specification also reserves the same letters in any other ASCII case (`for`, `For`, `fOR`). Such a *reserved identifier* may not name a binding, a constant, a function, a class, a struct, an interface, or a member, and the specification gives that collision the diagnostic `RESERVED_IDENTIFIER`. The current toolchain (0.7.6) does not yet enforce this: `LET for AS INTEGER = 1` still compiles. Avoid such names by convention.
+
+> **Design note: why uppercase keywords, and why reserve every spelling?**
+> Uppercase keywords are part of BASIC's heritage, but they also do a job. When you scan a page, the structure (`IF`, `FOR`, `END IF`) stands out from your own names without any syntax colouring. Reserving every case of a keyword prevents a different kind of confusion: a variable called `for` or `End` would look like a keyword to a reader in a hurry, and in a language that cares about *readability first*, a name should never look like part of the grammar.
+
+Writing the uppercase keyword where a name belongs is a syntax error. `bni check` reports it before any other analysis:
 
 <!-- bn-check: expect-error -->
 ```basic
@@ -30,7 +42,16 @@ error[E0100]: Syntax error: Expected binding name.
   = help: compare the line with the construct's syntax in the language reference; an earlier unclosed block or a misspelled keyword is a common origin
 ```
 
-`INF` and `NAN` are floating-point literals, tested with `IS INF`, `IS -INF`, and `IS NAN`. They are not reserved words. `++` and `--` are operators, not reserved words. `TYPEOF` is a built-in function, taught in [chapter 2](02_values_types_and_variables.md). `DELETE` is an ordinary identifier. `OPEN`, `CLOSE`, `READ`, and `WRITE` are not keywords; files go through `HOST.FileSystem`. `CLS`, `BEEP`, and `PRINTAT` are not keywords; console operations are methods on `HOST.Console`.
+Some words look like keywords but are not. You may meet them in other BASICs, so here they are:
+
+- `INF` and `NAN` are floating-point literals, tested with `IS INF`, `IS -INF`, and `IS NAN`. They are not reserved words.
+- `++` and `--` are operators, not reserved words.
+- `TYPEOF` is a built-in function, taught in [chapter 2](02_values_types_and_variables.md).
+- `DELETE` is an ordinary identifier.
+- `OPEN`, `CLOSE`, `READ`, and `WRITE` are not keywords; files go through `HOST.FileSystem`.
+- `CLS`, `BEEP`, and `PRINTAT` are not keywords; console operations are methods on `HOST.Console`.
+
+Classic BASIC had a keyword for almost everything, from `OPEN` to `BEEP`. Basic Next keeps the core small: anything that talks to the outside world is a library call on a `HOST` capability, not a word of the language (see [chapter 12](12_host.md)). That keeps this list short, and lets the libraries grow without changing the grammar.
 
 The shortest program that uses a binding and a condition:
 
@@ -604,6 +625,8 @@ END FUNCTION
 
 ## Memory
 
+These words create and end references. Memory is taught in [chapter 10](10_memory.md).
+
 ### NEW
 
 `NEW Name(arguments)` allocates a class instance and runs its constructor. `NEW` also allocates a pointer region. Lifetime is ARC. Ordinary code drops a reference by leaving scope, by assigning over it, or by assigning `NULL` to a field.
@@ -630,6 +653,8 @@ END FUNCTION
 
 ## Console, length, and size
 
+These are the few built-in operations that need no `IMPORT`, because almost every program uses them.
+
 ### PRINT
 
 `PRINT [expression, ...]` writes the values to standard output, separated by one space, then ends the line. With no expression it writes a blank line. Standard output is buffered: lines are collected and handed to the operating system in larger pieces.
@@ -652,6 +677,8 @@ END FUNCTION
 
 ## Task words
 
+These words run work on a `BNDispatch` queue and collect its result. Concurrency is taught in [chapter 15](15_concurrency.md).
+
 ### ASYNC FUNCTION
 
 `ASYNC FUNCTION` is one construct. `ASYNC FUNCTION Name(...) AS T OR Error` declares a task function. The result types are `VOID`, `INTEGER`, `FLOAT`, `STRING`, and `BOOLEAN`, each as `T OR Error`. The body closes with `END FUNCTION`. See [chapter 15](15_concurrency.md) and [Appendix M](appendix_m_bndispatch.md).
@@ -665,6 +692,8 @@ END FUNCTION
 `AWAIT ticket(timeoutMs)` waits and yields `T OR Error` when the ticket comes from a function declared `AS T OR Error`. The timeout is an integer from 1 through 60,000 milliseconds. A later `AWAIT` of the same ticket replays the stored success until `Close`.
 
 ## Reserved words with no statement
+
+A language reserves some words before it uses them, so that a future version can give them a meaning without breaking programs that had used them as names.
 
 ### PARALLEL
 

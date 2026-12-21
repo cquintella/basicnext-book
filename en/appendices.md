@@ -2,7 +2,9 @@
 
 [← Previous: Native Libraries](18_native_libraries.md) · [Contents](toc.md)
 
-The appendices are reference material, lettered A to N. Appendices B, C, and D are short and live on this page; every other appendix has a page of its own. Links to the normative files of the Basic Next repository are pinned to the `v0.7.6` tag.
+The chapters taught the language; the appendices are for looking things up. You do not need to read them in order, or all at once. Come here when you need the exact name of a keyword, the meaning of a diagnostic, or the full contract of a library module.
+
+The appendices are lettered A to N. Appendices B, C, and D are short and live on this page; every other appendix has a page of its own. Links to the official specification files in the Basic Next repository point to the `v0.7.6` release, so they always match the version this book teaches.
 
 | Appendix | Subject | Page |
 | --- | --- | --- |
@@ -25,11 +27,16 @@ Appendix A keeps the file name `21_keywords.md` because the Vim and VS Code exte
 
 ## Appendix A: Keywords
 
-The reading manual is [Appendix A](21_keywords.md). A pair the grammar writes together, such as `END FUNCTION` or `END FOR`, is one entry. The normative registry is [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/keywords.md).
+[Appendix A](21_keywords.md) explains every keyword of the language, with a short example of each. Pairs that always appear together, such as `END FUNCTION` or `END FOR`, are a single entry. The official list is [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/keywords.md).
 
 ## Appendix B: Language Diagnostics
 
-A diagnostic either rejects the source before it runs, or stops a running program with a clear runtime failure. Each code below is introduced in the chapter listed, with the rule it enforces and an example of the message. The normative definitions are in the [0.7 language specification](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/0.7.md) and the manuals [`bni(1)`](https://github.com/cquintella/BasicNext/blob/v0.7.6/man/bni.1) and [`bnc(1)`](https://github.com/cquintella/BasicNext/blob/v0.7.6/man/bnc.1).
+A *diagnostic* is a message from the toolchain about a problem in your program. There are two kinds, and the difference matters:
+
+* Some are reported **before the program runs**, by `bni check`, `bni run`, or `bnc`. The program is rejected, and nothing is executed. These are the cheapest bugs to fix, because the compiler has found them for you.
+* Others are reported **while the program runs**, when it reaches a situation that cannot be allowed to continue, such as an index outside a vector. The program stops at that line with a clear message, instead of carrying on with a wrong value.
+
+Each code below lists the chapter that introduces it, where you will find the rule it enforces and an example of the message. The official definitions are in the [0.7 language specification](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/0.7.md) and the manuals [`bni(1)`](https://github.com/cquintella/BasicNext/blob/v0.7.6/man/bni.1) and [`bnc(1)`](https://github.com/cquintella/BasicNext/blob/v0.7.6/man/bnc.1).
 
 ### Reported before the program runs
 
@@ -77,11 +84,13 @@ A diagnostic either rejects the source before it runs, or stops a running progra
 | `CONFIG_INVALID` | The HOST configuration or a policy setting holds a value the runtime rejects before `Start`. | [Chapter 12](12_host.md), [Chapter 18](18_native_libraries.md) |
 | `LIBRARY_LOAD_REFUSED` | A required native provider shared object fails authorization, ABI, interface-hash, or symbol verification before `Start`. | [Chapter 18](18_native_libraries.md) |
 
-Failures of library and host operations — a missing file, a refused connection, a timeout — are not diagnostics: they are `Error` values the program handles ([chapter 7](07_alternatives_and_errors.md#errors)).
+Notice what is *not* in these tables. Failures of library and host operations, such as a missing file, a refused connection, or a timeout, are not diagnostics. They are a normal part of a program's life, so they are returned as `Error` values for the program to handle ([chapter 7](07_alternatives_and_errors.md#errors)). Diagnostics are for mistakes in the program itself.
 
 ## Appendix C: Accepted Syntax (EBNF)
 
-The grammar of Basic Next is defined in Extended Backus-Naur Form. The EBNF defines which programs parse; semantic rules, such as return analysis, are enforced by the compiler and stated in the specification.
+The grammar of Basic Next is written in *Extended Backus-Naur Form* (EBNF), a standard notation for describing the syntax of programming languages. Each rule says how a construct is built from smaller ones; for example, a rule for `IF` says which keywords, conditions, and blocks it contains, and in what order.
+
+The grammar only decides which programs are *well formed*. Many rules cannot be expressed in a grammar, such as "every path of a non-`VOID` function must return a value" or "both operands must have the same type". Those *semantic* rules are checked by the compiler and written down in the specification.
 
 * [`0.7.ebnf`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/0.7.ebnf) — grammar
 * [`0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/0.7.md) — semantics
@@ -89,7 +98,7 @@ The grammar of Basic Next is defined in Extended Backus-Naur Form. The EBNF defi
 
 ## Appendix D: `bni` and `bnc`
 
-`bni` checks and interprets a program; `bnc` compiles it to a native binary; `bnr` is the interactive read-eval-print loop. Their manuals are [`bni(1)`](https://github.com/cquintella/BasicNext/blob/v0.7.6/man/bni.1) and [`bnc(1)`](https://github.com/cquintella/BasicNext/blob/v0.7.6/man/bnc.1). [Chapter 1](01_getting_started.md) introduces the commands; installation, documentation, and releases are at [http://basicnext.org](http://basicnext.org) and in the project [`README.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/README.md).
+There are three command-line programs. `bni` checks and interprets a program; `bnc` compiles it to a native executable; and `bnr` is the interactive *read-eval-print loop* (REPL), where you type a line and see its result immediately ([chapter 17](17_architecture.md) explains how they fit together). Their manuals are [`bni(1)`](https://github.com/cquintella/BasicNext/blob/v0.7.6/man/bni.1) and [`bnc(1)`](https://github.com/cquintella/BasicNext/blob/v0.7.6/man/bnc.1). [Chapter 1](01_getting_started.md) introduces the commands; installation, documentation, and releases are at [http://basicnext.org](http://basicnext.org) and in the project [`README.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/README.md).
 
 ---
 

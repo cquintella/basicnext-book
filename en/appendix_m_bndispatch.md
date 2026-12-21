@@ -2,7 +2,7 @@
 
 [← Previous: Appendix L: BNFfi — C Foreign Function Interface](appendix_l_bnffi.md) · [Contents](toc.md)
 
-`BNDispatch` provides bounded queues, tasks, and synchronization primitives. [Chapter 15](15_concurrency.md) teaches it with complete programs; this appendix lists its members, bounds, and error codes. The normative contract is [`bndispatch.md`](https://github.com/cquintella/bnstd/blob/65788d37594c15264e1c07fd48f88b0a341b5709/language/0.7/bndispatch.md), and the `ASYNC`/`AWAIT` rules are in [`0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/0.7.md#bounded-asyncawait).
+`BNDispatch` is the Basic Next module for doing several things at once. It provides bounded queues, tasks, and synchronization primitives. [Chapter 15](15_concurrency.md) teaches it with complete programs. This appendix is the reference you keep open beside your editor: its members, its bounds, and its error codes. The normative contract is [`bndispatch.md`](https://github.com/cquintella/bnstd/blob/65788d37594c15264e1c07fd48f88b0a341b5709/language/0.7/bndispatch.md), and the `ASYNC`/`AWAIT` rules are in [`0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/0.7.md#bounded-asyncawait).
 
 ```basic
 IMPORT BNDispatch AS Dispatch
@@ -18,9 +18,18 @@ IMPORT BNDispatch AS Dispatch
 | Semaphore permits | 1 through 1024 |
 | Every `timeoutMs` argument | 1 through 60,000 milliseconds |
 
-A value outside its bound is an `Error` (`INVALID_ARGUMENT`) at run time. An `AWAIT` timeout written as a literal outside 1 through 60,000 is the compile-time error `AWAIT_TIMEOUT`.
+Every resource in the module has a fixed upper limit, and every wait has a timeout. Why? Unbounded concurrency fails in the worst way: slowly and far from the cause. A queue that accepts work faster than it finishes it grows until memory runs out, hours later. A wait with no timeout turns a lost message into a program that hangs forever with no error at all. With bounds, the same problems become an ordinary `Error` at the line that caused them.
+
+The largest timeout, one minute, is deliberately short. If you need to wait longer, wait in a loop, so your program gets a chance to notice that something is wrong.
+
+A value outside its bound is an `Error` (`INVALID_ARGUMENT`) at run time. An `AWAIT` timeout written as a literal outside 1 through 60,000 is the compile-time error `AWAIT_TIMEOUT`: when the compiler can see the mistake, it tells you before the program runs.
 
 ## Queue and Ticket
+
+A *queue* holds work waiting to be done, and a pool of *workers* that take work from it. A *serial* queue has one worker, so its work runs in order, one item at a time. A *concurrent* queue has several workers, so items run at the same time.
+
+When you submit a function to a queue, you get back a *ticket*: a receipt for work that has not finished yet. Later you hand in the ticket (with `Wait` or `AWAIT`) to collect the result.
+
 
 | Member | Result | Rule |
 | --- | --- | --- |
@@ -37,10 +46,23 @@ A value outside its bound is an `Error` (`INVALID_ARGUMENT`) at run time. An `AW
 | `ticket.IsDone()` | `BOOLEAN` | completed, failed, or cancelled |
 | `ticket.Close()` | `VOID` | releases the ticket; `Wait`, `Cancel`, and `AWAIT` on it are then `CLOSED` |
 
-A worker may not `Join` or `Close` its own queue (`INVALID_STATE`): it would
-wait for itself.
+Two rules in this table deserve a comment.
+
+`Close` does not kill running work. Stopping a task in the middle could leave a file half written or a lock held forever. So `Close` cancels only what has not started, and waits for the rest to finish on its own.
+
+A worker may not `Join` or `Close` its own queue (`INVALID_STATE`): it would wait for itself, forever. This is the simplest form of *deadlock*, and the module refuses it instead of letting the program hang.
 
 ## Synchronization
+
+When tasks run at the same time, they sometimes need to coordinate. The module offers four classic tools, each for a different question:
+
+- A **group** answers "are all of these jobs finished?". It is a counter: each job enters, each job leaves, and you wait for zero.
+- A **barrier** answers "has everyone reached this point?". No caller continues until a fixed number of callers have arrived.
+- A **semaphore** answers "how many may do this at once?". It holds a number of permits, for example to allow at most 4 simultaneous downloads.
+- A **mutex** (mutual exclusion) answers "may I be the only one doing this?". It is a semaphore with a single permit, and it protects a piece of shared state.
+
+Semaphores were invented by Edsger Dijkstra in the 1960s, and every operating system textbook since then has explained them. Basic Next uses the classic names on purpose, so what you learn here transfers to other systems.
+
 
 | Member | Result | Rule |
 | --- | --- | --- |
@@ -57,13 +79,17 @@ wait for itself.
 | `mutex.Lock(timeoutMs)` | `VOID OR Error` | waits while it is locked, including by the caller (not re-entrant) |
 | `mutex.Unlock()` | `VOID OR Error` | `INVALID_STATE` unless the calling task holds the lock |
 
+The mutex is *not re-entrant*: a task that already holds the lock and calls `Lock` again will wait for itself until the timeout. Some languages allow re-entrant locks, but they hide a design problem: code that takes the same lock twice usually does not know which state it is protecting. Basic Next makes that mistake visible as a `TIMEOUT` instead.
+
 ## Sharing between Tasks
 
-A task runs on its own copy of the module and shares nothing with the code that submitted it, except the values of the `BNDispatch` classes passed to it as arguments, which name the same queue, ticket, or primitive in the worker. A queue, ticket, or primitive lives while some copy holds it. A task that ends while holding a `Mutex` unlocks it. A barrier counts calls to `Wait`, not holders. A group's count and a semaphore's permits belong to no task.
+The hardest bugs in concurrent programs are *data races*: two tasks change the same variable at the same time, and the result depends on luck. Basic Next avoids them by design.
+
+A task runs on its own copy of the module and shares nothing with the code that submitted it. The only exception is the values of the `BNDispatch` classes passed to it as arguments, which name the same queue, ticket, or primitive in the worker. Since ordinary variables are never shared, two tasks cannot race on them, and the only shared things are the tools built for sharing. A queue, ticket, or primitive lives while some copy holds it. A task that ends while holding a `Mutex` unlocks it, so a task that returns early, or fails, cannot leave the lock held forever. A barrier counts calls to `Wait`, not holders. A group's count and a semaphore's permits belong to no task.
 
 ## Errors
 
-The `Code` of a `BNDispatch` `Error` is one of these constants of the module (`Dispatch.TIMEOUT` under `IMPORT BNDispatch AS Dispatch`). `Operation` names the member (`BNDispatch.Semaphore.Release`).
+When something goes wrong, test the `Code` of the `Error`. It is one of these constants of the module (`Dispatch.TIMEOUT` under `IMPORT BNDispatch AS Dispatch`). `Operation` names the member (`BNDispatch.Semaphore.Release`).
 
 | Constant | Value | When |
 | --- | ---: | --- |
@@ -78,7 +104,7 @@ The `Code` of a `BNDispatch` `Error` is one of these constants of the module (`D
 
 ## Limits of the Current Integration
 
-`BNDispatch` is not yet wired into `BNWeb`: the `BNWeb` contract still lists the projection of transport callbacks onto Basic Next tasks as gated work, so a route handler does not run on a dispatch queue.
+`BNDispatch` is not yet connected to `BNWeb`. The `BNWeb` contract still lists, as future work, running transport callbacks as Basic Next tasks. So today a route handler does not run on a dispatch queue.
 
 ---
 

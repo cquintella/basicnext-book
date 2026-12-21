@@ -2,33 +2,46 @@
 
 [← Previous: Appendix A: Keywords](21_keywords.md) · [Contents](toc.md)
 
-Every `BN*` facility is an external module backed by a host or provider interface, and all of them obey the same small set of rules. An external module is never implicitly available in the language core; it requires an explicit `IMPORT` with an alias; it must report a missing or failing provider as a bounded, deterministic error; it keeps its normative API and its test fixtures separate from the core grammar; and it may be implemented by a Rust provider without any change to Basic Next syntax.
+The standard library contains many modules: mathematics, strings, JSON, web servers, databases, cryptography, compression. They were written at different times, for different jobs. Yet they all behave the same way in a few important respects, because they all follow the same small set of rules. Once you know these rules, every new module will feel familiar.
 
-`HOST` is the only built-in interface object in the specification. Everything else in the standard library, from `BNMath` and `BNString` to `BNCrypto`, `BNCompress`, `BNFfi`, and the constant-only `BNPallet`, follows these rules.
+## The Rules
 
-## Module search path
+Every `BN*` module is an *external module*: it lives outside the core language and is backed by a host capability or a native provider. Every external module:
 
-`IMPORT` resolves a module against one ordered list of directories, and the first directory that holds the file wins:
+1. **Is never available automatically.** You must `IMPORT` it explicitly, with an alias. Nothing appears in your program that you did not ask for ([chapter 8](08_modules.md)).
+2. **Reports problems as bounded, predictable errors.** If its native provider is missing or fails, the module returns an `Error` or stops with a named diagnostic. It never crashes or hangs in some unexplained way.
+3. **Keeps its contract separate from the core grammar.** Each module has its own specification and its own tests. Changing a library never changes the language.
+4. **May be implemented natively, without new syntax.** A module can be backed by Rust or C code, and its users cannot tell from the call site.
+
+`HOST` is the only built-in interface in the language specification. Everything else, from `BNMath` and `BNString` to `BNCrypto`, `BNCompress`, `BNFfi`, and the constant-only `BNPallet`, follows these rules.
+
+Why insist on this? Because a standard library that obeys one set of conventions is far easier to learn than a collection of modules that each invent their own. It is the principle of *low cognitive load* applied to the library as a whole.
+
+## Module Search Path
+
+When the toolchain meets an `IMPORT`, it looks for the module in one ordered list of directories. The first directory that contains the file wins:
 
 1. the directory of the entry file;
-2. the `modules/` subdirectory of that directory, when present;
-3. the standard library (`modules/bn` of the installation, or the one the `BN_HOME` environment variable names);
+2. the `modules/` subdirectory of that directory, if present;
+3. the standard library (`modules/bn` in the installation, or the one named by the `BN_HOME` environment variable);
 4. the directories in the `module_path` array of `config.toml`;
 5. the directories given with `--module-path`, in command-line order.
 
-The same list applies to `bni check`, `bni run`, `bni eval`, and `bnc`. [Chapter 8](08_modules.md#where-the-toolchain-looks-the-module-search-path) explains it with examples.
+The same list is used by `bni check`, `bni run`, `bni eval`, and `bnc`. [Chapter 8](08_modules.md#where-the-toolchain-looks-the-module-search-path) explains it with examples.
 
-The standard library ships as `.bn` source. An installed toolchain finds it by walking upward from its own executable and accepting the first of these locations that exists:
+### Where the Standard Library Lives
 
-- `<prefix>/share/bn/modules/bn`, the FHS location used by the install scripts, beside the diagnostics catalogue;
+The standard library is shipped as `.bn` source files. An installed toolchain finds it by starting from the location of its own executable, walking upward, and using the first of these locations that exists:
+
+- `<prefix>/share/bn/modules/bn`, the standard Unix location used by the install scripts, next to the diagnostics catalogue;
 - `<prefix>/lib/bn/modules/bn`;
-- a portable `modules/bn` beside the executable or in the working directory.
+- a portable `modules/bn` next to the executable, or in the working directory.
 
-A system install therefore places the modules at, for example, `/usr/local/share/bn/modules/bn`, and needs no further configuration. A bare release binary downloaded on its own finds none of these, and then the standard library has to be named explicitly with `--module-path`, as the book's own check script does.
+So a system-wide installation places the modules at, for example, `/usr/local/share/bn/modules/bn`, and needs no further setup. A bare release binary downloaded on its own finds none of these locations; in that case, you must name the standard library explicitly with `--module-path`, as the book's own example-checking script does.
 
-## Native members and `HOST.NativeHandle`
+## Native Members and `HOST.NativeHandle`
 
-A library module backed by native code declares its native operations as bodyless functions, methods, or constructors — written as a single header line without `END FUNCTION` — and marks its opaque native handle types by extending `HOST.NativeHandle`:
+A library module backed by native code declares its native operations as *bodyless* functions, methods, or constructors: a single header line with no body and no `END FUNCTION`. Its opaque native resource types are classes that extend `HOST.NativeHandle`:
 
 ```basic
 IMPORT HOST.NativeHandle AS NativeHandle
@@ -44,9 +57,11 @@ END CLASS
 EXPORT FUNCTION NativeAdd(a AS INTEGER, b AS INTEGER) AS INTEGER
 ```
 
-A class extending `HOST.NativeHandle` declares no instance fields, no `STATIC` variables (`CONST` declarations are allowed), and no Basic Next `DESTRUCTOR`; its lifetime is managed by ARC, which runs the provider's destroy function when the last strong reference ends. Bodyless declarations are rejected outside a native handle class or a module whose binding descriptor names a native archive.
+Here `CONSTRUCTOR`, `Value`, and `NativeAdd` are implemented in native code, while `Doubled` is ordinary Basic Next built on top of them.
 
-Dynamic loading of provider shared objects (both in `bni run` and in executables built with `bnc --dynamic-libraries`), `[host.libraries].native_roots` in `bnconfig.toml`, and the `LIBRARY_LOAD_REFUSED` checks are explained in full in [Chapter 18](18_native_libraries.md).
+A class extending `HOST.NativeHandle` declares no instance fields, no `STATIC` variables (`CONST`s are allowed), and no Basic Next `DESTRUCTOR`, because its state belongs to the native side. Its lifetime is still managed by ARC: the provider's destroy function runs when the last strong reference ends. Bodyless declarations are rejected anywhere other than a native handle class or a module whose binding descriptor names a native library, so a forgotten function body is never mistaken for native code.
+
+Dynamic loading of native libraries (in `bni run` and in executables built with `bnc --dynamic-libraries`), the `[host.libraries].native_roots` setting in `bnconfig.toml`, and the `LIBRARY_LOAD_REFUSED` safety checks are explained in full in [Chapter 18](18_native_libraries.md).
 
 ---
 

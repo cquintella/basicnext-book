@@ -2,18 +2,20 @@
 
 [← Previous: Appendix H: BNWeb](appendix_h_bnweb.md) · [Contents](toc.md)
 
-`BNData` is the standard data-provider module for tabular datasets and CSV operations in Basic Next. It is not built into the core language; use an explicit import:
+A great deal of real-world data comes as a table: rows of records, columns of fields. A spreadsheet of sales, a list of sensor readings, an export from a database. `BNData` is the standard module for working with such tables in Basic Next. It is not part of the core language, so you import it explicitly:
 
 ```basic
 IMPORT BNData AS Data
 IMPORT HOST.FileSystem AS FS
 ```
 
-While `HOST.FileSystem` handles raw text and binary byte streams, `BNData` provides structured columnar data manipulation centered around the `Data.DataFrame` class.
+The two modules split the work. `HOST.FileSystem` moves raw bytes and text in and out of files; it knows nothing about rows or columns. `BNData` gives that text a structure, centred on one class, `Data.DataFrame`. This follows the layering of Chapter 17: the host layer does I/O, and a library above it adds meaning.
 
 ## CSV Reading and Writing
 
-`BNData` consumes `HOST.FileSystem` open file handles for CSV parsing and serialization:
+CSV (comma-separated values) is the oldest and simplest table format: one record per line, fields separated by a comma. It is also less simple than it looks. Many countries use the comma as a decimal point, so their spreadsheets separate fields with a semicolon instead. A field can itself contain the separator, and must then be quoted. That is why you should use a real CSV reader instead of splitting lines by hand.
+
+`BNData` does not open files itself. It takes a file handle that you opened with `HOST.FileSystem`:
 
 ```basic
 LET file AS FS.File OR Error = FS.Open("sales.csv", FS.READ)
@@ -32,7 +34,11 @@ IF table IS Error THEN
 END IF
 ```
 
-Writing a DataFrame back to disk:
+The arguments of `ReadCSV` are the file, whether the first line holds column names (`TRUE`), and the separator (`";"`). Notice that the file is closed and released as soon as we are done with it, before we even look at the result. The table is now in memory and no longer needs the file.
+
+Why not let `BNData` open the file by name? Because then the module would need permission to touch the file system on its own. Taking a handle keeps the capability in your hands: the code that opens a file is the code that decides which file. It also means the same `ReadCSV` works on any handle the host can give you.
+
+Writing a DataFrame back to disk is the mirror image:
 
 ```basic
 LET outFile AS FS.File OR Error = FS.Open("output.csv", FS.WRITE)
@@ -47,11 +53,13 @@ RELEASE outFile
 
 ## The `Data.DataFrame` Class
 
-`Data.DataFrame` represents an in-memory tabular structure where columns share equal row counts.
+A `Data.DataFrame` is an in-memory table. The name comes from the R language, and later from Python's pandas library, where data frames became the everyday tool of data analysis.
+
+The important word is *columnar*. A data frame stores each column as one vector of a single type, and every column has the same number of rows. Why columns and not rows? Because most questions about a table are about a column: "what is the average price?", "how many ages are missing?". Keeping a column's values together, all of one type, makes those questions fast and makes the types checkable.
 
 ### Creating and Populating Columns
 
-DataFrames can be constructed programmatically using fixed-size vectors:
+You can build a DataFrame in code from fixed-size vectors, one column at a time:
 
 ```basic
 LET df AS Data.DataFrame = NEW Data.DataFrame()
@@ -68,9 +76,11 @@ PRINT "Cols:", df.ColumnCount()
 RELEASE df
 ```
 
+A DataFrame owns memory outside the ordinary value system, so you release it with `RELEASE` when you are done (see Chapter 10).
+
 ### Statistics and Conversions
 
-Values read via `ReadCSV` are stored as `STRING`. Numeric statistics require explicit conversion:
+A CSV file is text, and `ReadCSV` does not guess. Every value it reads is stored as a `STRING`. To compute numeric statistics you must convert the column explicitly:
 
 ```basic
 LET conv AS VOID OR Error = table.ConvertToFloat("Price")
@@ -80,7 +90,19 @@ IF NOT (conv IS Error) THEN
 END IF
 ```
 
-An empty cell becomes `NA`, a missing datum. The column statistics leave `NA` cells out, and a column of `NA` cells only counts as empty: its `Mean` is `NAN` and its `Min` is an `Error`. `NA` is not the number `NAN`: a `NAN` cell still makes the statistic `NAN`, as in `BNMath`.
+> **Design note: why doesn't ReadCSV guess the types?**
+> Spreadsheet programs famously guess, and they guess wrong. Gene names such as `MARCH1` have been silently turned into dates, phone numbers lose their leading zeros, and long ID numbers become rounded floats. Scientists have had to rename genes because of it. Basic Next follows its rule of *explicit contracts*: the reader keeps the text, and you say which column is a number. A conversion that fails returns an `Error` at that line, instead of corrupting your data silently.
+
+### Missing data: `NA` versus `NAN`
+
+Real tables have holes. A sensor was offline, a customer skipped a question. An empty cell becomes `NA`, which means "no value here". The column statistics simply leave `NA` cells out. A column made only of `NA` cells counts as empty: its `Mean` is `NAN` and its `Min` is an `Error`.
+
+Do not confuse `NA` with `NAN`. They sound alike, but they mean different things:
+
+- `NA` (*not available*) means the datum is **missing**. We do not know it.
+- `NAN` (*not a number*) is a real floating-point value, the result of a computation such as `0.0 / 0.0`. We know it, and it is undefined.
+
+Because a `NAN` is a value, a `NAN` cell still makes the statistic `NAN`, as in `BNMath`. A missing cell does not.
 
 ```basic
 IMPORT BNData AS Data
@@ -95,7 +117,13 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-Three methods work on the missing cells directly. `CountNA` counts them in one column, `DropNA` returns a new frame without the rows that have any, and `FillNA` replaces them in a numeric column, keeping its type (an `INTEGER` column needs a whole number):
+The mean of `1` and `3` is `2.0`; the empty cell was left out, not counted as zero. Counting it as zero would have given `1.33`, a wrong answer that looks perfectly plausible.
+
+Three methods work on the missing cells directly:
+
+- `CountNA` counts them in one column.
+- `DropNA` returns a new frame without the rows that have any missing cell.
+- `FillNA` replaces them in a numeric column with a value you choose, keeping the column's type (so an `INTEGER` column needs a whole number).
 
 ```basic
 IMPORT BNData AS Data
@@ -117,7 +145,9 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-Every `Data.DataFrame` instance must be released with `RELEASE df` when no longer needed.
+Which to use is a question about your data, not about the language. Dropping rows is honest but loses information. Filling with zero keeps every row but changes the statistics: after `FillNA`, the mean falls from `20.0` to `10.0`. `BNData` gives you the tools and leaves the decision to you.
+
+Remember that `DropNA` returns a *new* frame. Every `Data.DataFrame` instance, including ones returned by methods, must be released with `RELEASE` when no longer needed.
 
 ---
 

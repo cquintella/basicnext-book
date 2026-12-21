@@ -2,16 +2,18 @@
 
 [← Previous: Appendix I: BNData](appendix_i_bndata.md) · [Contents](toc.md)
 
-`BNSqlite` is a standard library module in Basic Next providing an embedded SQLite3 relational database engine. The driver runs completely in-process using an embedded C SQLite3 implementation bundled with the runtime (`libsqlite3-sys` in `bn_rt`). It requires no external database server, network listener, or local daemon.
+A *relational database* stores data in tables and lets you ask questions about them in SQL, the query language invented at IBM in the 1970s. Most databases, such as PostgreSQL or MySQL, are *servers*: a separate program that you install, start, and connect to over the network. SQLite, written by D. Richard Hipp in 2000, took a different path. It is a library. The whole database engine lives inside your program, and the whole database is one ordinary file. There is nothing to install and nothing to administer. That is why SQLite is probably the most widely deployed database in the world: it is inside every phone and every web browser.
 
-Because query results return structured tabular data as `BNData.DataFrame` instances, any module that imports `BNSqlite` must also import `BNData`:
+`BNSqlite` is the Basic Next module for SQLite. The engine runs completely in-process, using the C SQLite3 implementation bundled with the runtime (`libsqlite3-sys` in `bn_rt`). It needs no database server, no network listener, and no background daemon.
+
+A query returns a table, and Basic Next already has a type for tables: `BNData.DataFrame` (Appendix I). So any module that imports `BNSqlite` must also import `BNData`:
 
 ```basic
 IMPORT BNData AS Data
 IMPORT BNSqlite AS Sqlite
 ```
 
-Omitting `IMPORT BNData` is detected during semantic analysis and rejected with compile-time diagnostic `E0450`.
+If you forget `IMPORT BNData`, the compiler catches it during semantic analysis and reports diagnostic `E0450`. Why not import it automatically? Because Basic Next never adds names to your program behind your back. Every module a file depends on is listed at its top, so a reader can see the dependency, and so can you.
 
 The normative language specification is [`language/0.7/bnsqlite.md`](https://github.com/cquintella/bnstd/blob/65788d37594c15264e1c07fd48f88b0a341b5709/language/0.7/bnsqlite.md).
 
@@ -19,13 +21,19 @@ The normative language specification is [`language/0.7/bnsqlite.md`](https://git
 
 ## Connection Openers and Options
 
-`BNSqlite` provides three functions to establish connections. Each returns an alternative union type: `Sqlite.Connection OR Error`.
+Before you can run SQL, you need a *connection*: an open link between your program and one database file. `BNSqlite` has three ways to open one. They differ in a single question: what should happen if the file does not exist, and may the program write to it? Each returns `Sqlite.Connection OR Error`, because opening a file can always fail.
+
+| Function | File missing | Can write |
+| --- | --- | --- |
+| `Sqlite.Open` | creates it | yes |
+| `Sqlite.OpenExisting` | `FILE_NOT_FOUND` | yes |
+| `Sqlite.OpenReadOnly` | `FILE_NOT_FOUND` | no |
 
 ### Sqlite.Open
 
 `Sqlite.Open(path AS STRING) AS Sqlite.Connection OR Error`
 
-Creates a new database file or opens an existing one in read-write mode. If the file does not exist, SQLite creates it automatically.
+Opens a database file for reading and writing. If the file does not exist, SQLite creates it.
 
 ```basic
 IMPORT BNData AS Data
@@ -46,25 +54,27 @@ END FUNCTION
 
 #### In-Memory Databases (`:memory:`)
 
-Passing the literal string `":memory:"` opens a transient, private in-memory database:
+If you pass the special string `":memory:"` instead of a file name, you get a temporary, private database that lives only in memory:
 
 ```basic
 LET memConn AS Sqlite.Connection OR Error = Sqlite.Open(":memory:")
 ```
 
-* In-memory databases exist strictly within the process memory.
+* The database exists only inside the process. Nothing is written to disk.
 * Data persists across operations on the same connection.
-* Distinct calls to `Sqlite.Open(":memory:")` create completely isolated, independent database instances.
-* Closing the connection handle (`Close()`) immediately destroys the database and frees all allocated memory.
+* Each call to `Sqlite.Open(":memory:")` creates a separate, independent database. Two connections never see each other's data.
+* Closing the connection (`Close()`) destroys the database at once and frees its memory.
+
+In-memory databases are excellent for tests: every test starts with a clean, empty database and leaves nothing behind.
 
 ### Sqlite.OpenReadOnly
 
 `Sqlite.OpenReadOnly(path AS STRING) AS Sqlite.Connection OR Error`
 
-Opens an existing database file strictly in read-only mode.
+Opens an existing database file in read-only mode.
 
-* If the target file does not exist on disk, `OpenReadOnly` fails immediately with error code `Sqlite.FILE_NOT_FOUND` (1).
-* Any attempt to perform mutations (`CREATE`, `INSERT`, `UPDATE`, `DELETE`) on this connection fails with error code `Sqlite.READ_ONLY` (7).
+* If the file does not exist, `OpenReadOnly` fails at once with `Sqlite.FILE_NOT_FOUND` (1).
+* Any attempt to change data (`CREATE`, `INSERT`, `UPDATE`, `DELETE`) fails with `Sqlite.READ_ONLY` (7).
 
 ```basic
 LET roConn AS Sqlite.Connection OR Error = Sqlite.OpenReadOnly("reference_data.db")
@@ -87,14 +97,16 @@ END IF
 LET res AS VOID OR Error = roConn.Close()
 ```
 
+Use it whenever a program only needs to read. It is the database version of the principle of least privilege: if a bug or an attacker makes the program try to delete rows, the connection itself refuses.
+
 ### Sqlite.OpenExisting
 
 `Sqlite.OpenExisting(path AS STRING) AS Sqlite.Connection OR Error`
 
-Opens an existing database file in read-write mode without creating a file if missing.
+Opens an existing database file for reading and writing, but never creates one.
 
-* If the specified database file does not exist, `OpenExisting` fails with error code `Sqlite.FILE_NOT_FOUND` (1).
-* If the file exists, it is opened with read and write permissions.
+* If the file does not exist, `OpenExisting` fails with `Sqlite.FILE_NOT_FOUND` (1).
+* If the file exists, it is opened with read and write permission.
 
 ```basic
 LET db AS Sqlite.Connection OR Error = Sqlite.OpenExisting("production.db")
@@ -106,22 +118,27 @@ END IF
 LET res AS VOID OR Error = db.Close()
 ```
 
+Why is this useful? With `Open`, a typo in the path (`prodution.db`) does not fail. It silently creates a new, empty database, and your program then reports "no customers found" instead of an error. `OpenExisting` turns that typo into an immediate, clear failure.
+
 ---
 
 ## Connection Methods
 
-Instances of `Sqlite.Connection` expose methods for statement execution, data retrieval, transaction demarcation, and lifecycle termination.
+Once you have a `Sqlite.Connection`, its methods let you run statements, read results, group changes into transactions, and close the connection.
 
 ### Exec
 
 `conn.Exec(sql AS STRING) AS VOID OR Error`
 
-Executes a single Data Definition Language (DDL) or Data Manipulation Language (DML) statement that does not return row sets:
+Runs one SQL statement that does not return rows. There are two families of such statements:
 
-* DDL statements: `CREATE TABLE`, `CREATE INDEX`, `DROP TABLE`, `ALTER TABLE`, etc.
-* DML statements: `INSERT`, `UPDATE`, `DELETE`.
-* Single-Statement Rule: Only one SQL statement may be executed per call. Supplying multiple statements separated by semicolons (`;`) returns error code `Sqlite.MISUSE` (12).
-* Misuse Restriction: Executing a `SELECT` statement via `Exec` returns `Sqlite.MISUSE` (12). Use `Query` instead.
+* DDL (Data Definition Language) changes the *shape* of the database: `CREATE TABLE`, `CREATE INDEX`, `DROP TABLE`, `ALTER TABLE`, and so on.
+* DML (Data Manipulation Language) changes the *contents*: `INSERT`, `UPDATE`, `DELETE`.
+
+Two rules apply:
+
+* **One statement per call.** Text with several statements separated by semicolons (`;`) returns `Sqlite.MISUSE` (12).
+* **No `SELECT`.** Running a `SELECT` through `Exec` returns `Sqlite.MISUSE` (12). Use `Query` instead.
 
 ```basic
 LET okCreate AS VOID OR Error = conn.Exec("CREATE TABLE metrics (id INT PRIMARY KEY, key TEXT, val FLOAT);")
@@ -137,20 +154,23 @@ IF okInsert IS Error THEN
 END IF
 ```
 
+> **Design note: why one statement per call, and why split Exec from Query?**
+> The one-statement rule closes the door on a classic attack, *SQL injection*. If a program builds SQL by gluing in text a user typed, a user can type `x'; DROP TABLE metrics; --` and smuggle in a second statement. With one statement per call, that second statement is rejected. (It is still your job never to glue untrusted text into SQL: an injected condition inside one statement can do damage too.) Splitting `Exec` from `Query` gives each function one precise return type: `Exec` returns nothing or an error, `Query` returns a table or an error. A function that returned "maybe a table, maybe a row count" would push that uncertainty onto every caller.
+
 ### Query
 
 `conn.Query(sql AS STRING) AS Data.DataFrame OR Error`
 
-Executes a single `SELECT` query and returns the tabular result set directly as a `BNData.DataFrame`:
+Runs one `SELECT` statement and returns the result directly as a `BNData.DataFrame`:
 
-* Column Names: DataFrame column labels match the SQL query column names or aliases (`AS label`).
-* Type Mapping:
+* **Column names.** The DataFrame columns are named after the SQL columns or their aliases (`AS label`).
+* **Types.** Each SQL type maps to a DataFrame column type:
   * SQL `INTEGER` maps to DataFrame `INTEGER` columns.
   * SQL `REAL` / `FLOAT` maps to DataFrame `FLOAT` columns.
   * SQL `TEXT` maps to DataFrame `STRING` columns.
-  * SQL `BLOB` maps to DataFrame `STRING` columns formatted as lowercase hex strings.
-  * SQL `NULL` values map to the DataFrame missing value sentinel `NA`.
-* Misuse Restriction: Calling `Query` with non-query statements (`INSERT`, `UPDATE`, `CREATE`, etc.) returns `Sqlite.MISUSE` (12). Use `Exec` instead.
+  * SQL `BLOB` (raw bytes) maps to DataFrame `STRING` columns, written as lowercase hexadecimal.
+  * SQL `NULL` maps to the DataFrame missing value `NA`. This is a natural match: both mean "no value here".
+* **No changes.** Calling `Query` with a statement that is not a query (`INSERT`, `UPDATE`, `CREATE`, and so on) returns `Sqlite.MISUSE` (12). Use `Exec` instead.
 
 ```basic
 LET df AS Data.DataFrame OR Error = conn.Query("SELECT id, key, val FROM metrics ORDER BY id ASC;")
@@ -170,11 +190,22 @@ FOR i AS INTEGER = 0 TO df.RowCount() - 1
 NEXT i
 ```
 
+Look at the type of each cell: `INTEGER OR NA OR Error`. The type tells you everything that can come back. The cell may hold a number, it may be `NULL` in the database, or the request itself may be wrong (a bad row index or column name). The compiler will not let you forget the second and third cases.
+
+### Transactions: Begin, Commit, and Rollback
+
+A *transaction* groups several changes so that they happen all together or not at all. The classic example is a bank transfer: take 100 from account A, add 100 to account B. If the program crashes between the two statements, money has vanished. Inside a transaction, the database guarantees that either both changes are saved or neither is.
+
+You start a transaction with `Begin`, make your changes, and then end it with one of two calls:
+
+- `Commit` makes every change permanent.
+- `Rollback` throws every change away, as if it never happened.
+
 ### Begin
 
 `conn.Begin() AS VOID OR Error`
 
-Explicitly starts a database transaction. Changes executed after `Begin()` remain uncommitted until `Commit()` is called. Calling `Begin()` while a transaction is already active returns `Sqlite.MISUSE` (12).
+Starts a transaction. Changes made after `Begin()` are not saved until `Commit()` is called. Calling `Begin()` while a transaction is already active returns `Sqlite.MISUSE` (12).
 
 ```basic
 LET tx AS VOID OR Error = conn.Begin()
@@ -188,7 +219,7 @@ END IF
 
 `conn.Commit() AS VOID OR Error`
 
-Persists all operations performed within the active transaction to the database. Calling `Commit()` without an active transaction returns `Sqlite.MISUSE` (12).
+Saves every change made inside the active transaction. Calling `Commit()` without an active transaction returns `Sqlite.MISUSE` (12).
 
 ```basic
 LET res AS VOID OR Error = conn.Commit()
@@ -202,7 +233,7 @@ END IF
 
 `conn.Rollback() AS VOID OR Error`
 
-Aborts the active transaction, discarding all mutations made since `Begin()`. Calling `Rollback()` without an active transaction returns `Sqlite.MISUSE` (12).
+Cancels the active transaction and discards every change made since `Begin()`. Calling `Rollback()` without an active transaction returns `Sqlite.MISUSE` (12).
 
 ```basic
 LET res AS VOID OR Error = conn.Begin()
@@ -215,22 +246,26 @@ res = conn.Rollback()
 LET checkDf AS Data.DataFrame OR Error = conn.Query("SELECT COUNT(*) AS c FROM metrics WHERE id = 99;")
 ```
 
+Why is a mismatched `Commit` or `Rollback` an error instead of being quietly ignored? Because it means the program's idea of where it is differs from the database's. A `Commit` with no transaction usually means that an earlier `Begin` failed, or that two parts of the program both think they own the transaction. Reporting it right away shows you the bug.
+
 ### Changes
 
 `conn.Changes() AS INTEGER`
 
-Returns the total count of rows inserted, updated, or deleted by the most recently executed DML statement (`INSERT`, `UPDATE`, `DELETE`) on this connection. Returns `0` if no DML has run or on closed connections.
+Returns the number of rows inserted, updated, or deleted by the most recent DML statement (`INSERT`, `UPDATE`, `DELETE`) on this connection. It returns `0` if no DML has run, and on closed connections.
 
 ```basic
 LET res AS VOID OR Error = conn.Exec("UPDATE metrics SET val = 0.5 WHERE val < 0.5;")
 PRINT "Updated rows:", conn.Changes()
 ```
 
+This is how you tell "the update worked and changed nothing" from "the update changed 300 rows". Both are successes for `Exec`.
+
 ### LastInsertRowId
 
 `conn.LastInsertRowId() AS INTEGER`
 
-Returns the rowid of the most recent successful `INSERT` into a rowid-backed table on this connection.
+Every ordinary SQLite table has a hidden integer key called the *rowid*. This method returns the rowid of the most recent successful `INSERT` on this connection. It is how you learn the identifier the database just gave to a new record.
 
 ```basic
 LET res AS VOID OR Error = conn.Exec("INSERT INTO metrics (key, val) VALUES ('temp', 21.5);")
@@ -241,11 +276,11 @@ PRINT "Inserted row ID:", conn.LastInsertRowId()
 
 `conn.Close() AS VOID OR Error`
 
-Explicitly closes the database connection and releases underlying OS file descriptors and SQLite memory allocations.
+Closes the connection and releases the operating system file handles and the memory SQLite was using.
 
-* After a connection is closed, calling any method (`Exec`, `Query`, `Begin`, `Commit`, `Rollback`, `Close`) returns error code `Sqlite.CLOSED` (13).
-* Calling `Close()` twice on the same connection returns `Sqlite.CLOSED` (13).
-* If not explicitly closed, connections are safely closed automatically upon variable destruction or garbage collection.
+* After a connection is closed, every method (`Exec`, `Query`, `Begin`, `Commit`, `Rollback`, `Close`) returns `Sqlite.CLOSED` (13).
+* Calling `Close()` twice on the same connection also returns `Sqlite.CLOSED` (13).
+* A connection you forget to close is closed safely when the last reference to it goes away. Still, close it yourself: it releases the file at a moment you choose, and only an explicit `Close` can report an error to you.
 
 ```basic
 LET closeStatus AS VOID OR Error = conn.Close()
@@ -258,11 +293,14 @@ END IF
 
 ## Common Errors, Causes, and Resolutions
 
-All runtime errors returned by `BNSqlite` carry four structured fields:
-* `.Code`: An `INTEGER` matching one of the 16 exported `Sqlite.*` constants.
-* `.Operation`: The qualified name of the failing operation (e.g., `"BNSqlite.Connection.Exec"`).
-* `.Message`: A human-readable diagnostic description of the failure.
-* `.Cause`: The underlying root cause returned by SQLite or the operating system.
+When something goes wrong, the error tells you a great deal, if you read it. Every runtime error returned by `BNSqlite` carries four fields:
+
+* `.Code`: an `INTEGER` equal to one of the 16 exported `Sqlite.*` constants. Programs test this.
+* `.Operation`: the full name of the operation that failed (for example, `"BNSqlite.Connection.Exec"`).
+* `.Message`: a description for humans.
+* `.Cause`: the underlying reason reported by SQLite or by the operating system.
+
+Test `.Code` in your program, and show `.Message` and `.Cause` to the person who has to fix the problem. The rest of this section is a reference: for each error, what you see, why it happens, and what to do.
 
 ### Compile-Time Semantic Error: E0450
 
@@ -307,7 +345,7 @@ IMPORT BNSqlite AS Sqlite
 
 * Symptom: `conn.Code = Sqlite.BUSY` (5).
 * Cause: Another process or thread holds an exclusive lock on the database file, and the lock was not released before the 5000ms busy timeout expired.
-* Resolution: Ensure concurrent transactions are brief, avoid holding open transactions across long-running operations, or enable SQLite WAL mode (`PRAGMA journal_mode=WAL;`).
+* Resolution: Ensure concurrent transactions are brief, avoid holding open transactions across long-running operations, or enable SQLite WAL mode (`PRAGMA journal_mode=WAL;`). In WAL (write-ahead log) mode, readers no longer block the writer, and the writer no longer blocks readers.
 
 ### Code 6: LOCKED
 
