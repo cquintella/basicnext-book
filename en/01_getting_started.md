@@ -9,19 +9,27 @@
 
 > **Note:** This tutorial covers the **0.7 line** of Basic Next, checked against the 0.7.6 toolchain. The normative specification lives in [`language/0.7/0.7.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/0.7.md), with the grammar in [`0.7.ebnf`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/0.7.ebnf) and the reserved word list in [`keywords.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/keywords.md). Official releases, documentation, and news are published at [http://basicnext.org](http://basicnext.org).
 
-This chapter installs the toolchain, writes a first program, checks it, runs it with the interpreter, compiles it to a native executable, and reads the message the compiler gives when a program is wrong. Everything else in the book builds on these four steps.
+Every programmer's first job with a new language is the same: get the tools working and make the computer say something. That is what this chapter does. We will install the toolchain, write a first program, check it, run it with the interpreter, and compile it into a native executable. Then we will break the program on purpose and read the message the compiler gives back. Everything else in the book builds on these steps, so it is worth doing them once by hand.
 
 ## Installing the Toolchain
 
-The toolchain is three programs: `bni` checks and interprets programs, `bnc` compiles them to native executables, and `bnr` is an interactive read-eval-print loop. Prebuilt releases for Linux, macOS, and Windows are published on [GitHub Releases](https://github.com/cquintella/BasicNext/releases) and at [http://basicnext.org](http://basicnext.org).
+The toolchain is three programs:
 
-On Linux and macOS, download the install script, verify its SHA-256 checksum against the hash published in `README.md`, and run it. The installer downloads the latest release, checks and reports the SHA-256 hash of every downloaded release package (`bni`, `bnc`, `bnr`, and `libbn_rt.a`) against `SHA256SUMS`, and installs the programs, the standard-library modules, the diagnostics catalog, and the manual pages:
+- `bni` checks programs and runs them in an interpreter.
+- `bnc` compiles programs into native executables.
+- `bnr` is an interactive read-eval-print loop (REPL): you type a line, it runs it at once and shows the result.
+
+Prebuilt releases for Linux, macOS, and Windows are published on [GitHub Releases](https://github.com/cquintella/BasicNext/releases) and at [http://basicnext.org](http://basicnext.org).
+
+On Linux and macOS, download the install script, check its SHA-256 checksum against the hash published in `README.md`, and run it. The installer downloads the latest release and checks the SHA-256 hash of every package it downloads (`bni`, `bnc`, `bnr`, and `libbn_rt.a`) against `SHA256SUMS`. Then it installs the programs, the standard-library modules, the diagnostics catalog, and the manual pages:
 
 ```sh
 curl -fsSL -o install.sh https://raw.githubusercontent.com/cquintella/BasicNext/main/scripts/install.sh
 echo "<sha256-from-README>  install.sh" | shasum -a 256 -c -   # or sha256sum -c -
 bash install.sh
 ```
+
+Why all the checksum business? A script downloaded from the internet and run on your machine can do anything you can do. The checksum proves that the file you got is the file the author published, byte for byte, and not one that was changed on the way. It takes ten seconds, and it is a good habit for any install script, not just this one.
 
 On Windows, in PowerShell, download `install.ps1`, compare its SHA-256 hash with `README.md`, and run it:
 
@@ -33,7 +41,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 
 ### Building from Source
 
-To build the toolchain from source with Rust:
+If you prefer to build the toolchain yourself, you need Rust. Then:
 
 ```sh
 git clone https://github.com/cquintella/BasicNext.git
@@ -45,6 +53,8 @@ Copy or link the resulting binaries (`target/release/bni` and `target/release/bn
 
 ### Verifying the Installation
 
+Ask each tool for its version. If both answer, you are ready:
+
 ```sh
 $ bni --version
 bni 0.7.6
@@ -53,6 +63,8 @@ bnc 0.7.6
 ```
 
 ## A First Program
+
+By a tradition that goes back to Brian Kernighan's tutorials for the B and C languages in the 1970s, the first program in a new language prints "Hello, World!". It is small on purpose: if it works, the whole chain (editor, compiler, operating system) works.
 
 Basic Next source files use the `.bn` extension and are UTF-8 text. Create a file named `hello.bn`:
 
@@ -65,12 +77,14 @@ END FUNCTION
 
 ### Checking the Code
 
-`bni check` reads the program and verifies its syntax and types without running it:
+`bni check` reads the program and checks its syntax and types, without running it:
 
 ```sh
 $ bni check hello.bn
 hello.bn: lexical, syntax, and semantic checks passed
 ```
+
+Checking without running is more useful than it sounds. It finds a whole class of mistakes (a misspelled name, a wrong type) in a fraction of a second, before the program has a chance to do anything. Your editor runs this same check every time you save.
 
 ### Running with the Interpreter
 
@@ -83,7 +97,7 @@ Hello, World!
 
 ### Compiling to a Native Executable
 
-`bnc` checks the same program and compiles it to a native binary:
+`bnc` checks the same program and compiles it to a native binary, a file the operating system can run by itself:
 
 ```sh
 $ bnc hello.bn -o hello
@@ -91,42 +105,52 @@ $ ./hello
 Hello, World!
 ```
 
-By default the binary runs on any processor of the same architecture. `--cpu native` tunes it for the machine that compiles it:
+By default, the binary runs on any processor of the same architecture. `--cpu native` tunes it for the exact machine that compiles it:
 
 ```sh
 $ bnc --cpu native hello.bn -o hello
 ```
 
-Such a binary may not start on another processor, so keep the default for anything you distribute. The output does not change: `--cpu native` never alters a result, and floating-point arithmetic stays exactly as `bni` computes it.
+Such a binary may use processor instructions that older machines lack, so it may not start on another computer. Keep the default for anything you give to other people. The output does not change: `--cpu native` never alters a result, and floating-point arithmetic stays exactly as `bni` computes it.
 
 ### Understanding the Structure
 
-* `// A minimal ...` is a comment. It runs to the end of the line.
-* `FUNCTION Start() AS VOID` declares the entry point. Every executable program has a parameterless function named `Start`; the program begins there. `VOID` says the function returns no value. Functions are the subject of [chapter 5](05_functions.md).
-* `PRINT` writes its arguments to standard output, followed by a newline. Its twin `EPRINT` writes the same text to standard error, the stream for warnings and error messages ([chapter 12](12_host.md)).
+Let us read the program line by line.
+
+* `// A minimal ...` is a comment. It runs to the end of the line, and the compiler ignores it.
+* `FUNCTION Start() AS VOID` declares the *entry point*. Every executable program has a function named `Start` with no parameters, and the program begins there. `VOID` says the function returns no value. Functions are the subject of [chapter 5](05_functions.md).
+* `PRINT` writes its arguments to standard output, followed by a newline. Its twin `EPRINT` writes the same text to standard error, the stream meant for warnings and error messages ([chapter 12](12_host.md)).
 * `END FUNCTION` closes the function.
 
-Code always lives inside a function: a statement written outside one, at the top of the file, is a syntax error (`E0100`, "Expected IMPORT or a top-level declaration").
+Code always lives inside a function. A statement written outside one, at the top of the file, is a syntax error (`E0100`, "Expected IMPORT or a top-level declaration").
+
+> **Design note: why must code live in a function?**
+> Many scripting languages run whatever is written at the top of a file, in order. It is convenient for a ten-line script and confusing for a large program: importing a module may silently run code, and the order of files starts to matter. Basic Next has one rule instead. A file contains only declarations, and execution always starts at `Start`. When you open any program, you know where to begin reading.
 
 ## Syntax Conventions
 
-Two conventions are visible in the first program and hold everywhere in the language.
+Two conventions are visible in this first program, and they hold everywhere in the language.
 
-**Keywords are uppercase.** `FUNCTION`, `PRINT`, `END`, and the names of the built-in types (`INTEGER`, `FLOAT`, `BOOLEAN`, `STRING`, `VOID`) are written in capitals. Only the uppercase spelling is a keyword; `let` is an ordinary name, so a statement written in lowercase does not parse:
+**Keywords are uppercase.** `FUNCTION`, `PRINT`, `END`, and the names of the built-in types (`INTEGER`, `FLOAT`, `BOOLEAN`, `STRING`, `VOID`) are written in capitals. Only the uppercase spelling is a keyword. `let` is an ordinary name, so a statement written in lowercase does not parse:
 
 ```text
 error[E0101]: Syntax error: unexpected token after expression.
 ```
 
-The names you create — variables, functions, classes — are case-sensitive and are usually written in camelCase or PascalCase, which keeps the language's words and the program's words visually apart. [Chapter 2](02_values_types_and_variables.md) gives the rules for names.
+The names you create (variables, functions, classes) are case-sensitive. They are usually written in camelCase or PascalCase. The effect is that the language's words and your program's words look different on the page: `LET total AS INTEGER` is easy to scan even without colours. [Chapter 2](02_values_types_and_variables.md) gives the rules for names.
 
-**Every block ends with an explicit `END`.** A function closes with `END FUNCTION`, a condition with `END IF`, a loop with `END WHILE` or `END FOR`. Indentation carries no meaning to the compiler; the `END` does. A misplaced line therefore produces a syntax error rather than a silently different program.
+**Every block ends with an explicit `END`.** A function closes with `END FUNCTION`, a condition with `END IF`, a loop with `END WHILE` or `END FOR`. Indentation means nothing to the compiler; the `END` does. So a line moved to the wrong place gives a syntax error, not a silently different program. (In Python, where indentation *is* the structure, one wrong indent can move a line out of a loop without any warning.) You should still indent your code, of course: for the human reader.
 
 ## Interpreter and Compiler
 
-A program written in a programming language cannot be executed by the processor as it stands; it must first be analysed and then either executed by another program or translated. An *interpreter* reads a program and carries out its instructions directly, without producing a separate executable: it starts at once and makes the program easy to inspect, at some cost in speed. A *compiler* translates the whole program, ahead of time, into *machine code* for a particular processor, producing an executable file that runs without the compiler and usually faster. Both begin with the same analysis — reading the text, checking its syntax and types — performed by what is called the *frontend*; they differ in their *backend*, the part that executes or translates the result. Basic Next provides both, and makes them share everything up to the backend.
+A processor cannot run a program written in a programming language. It only understands its own *machine code*: long sequences of simple numeric instructions. There are two classic ways to bridge that gap.
 
-Both tools share one frontend. A program is read, checked, and lowered to a validated intermediate representation (BN IR); the interpreter executes that representation, and the compiler translates the same representation to machine code through LLVM:
+- An **interpreter** reads the program and carries out its instructions directly, without producing a separate file. It starts at once, and it makes the program easy to inspect while it runs. The price is speed.
+- A **compiler** translates the whole program ahead of time into machine code for a particular processor. The result is an executable file that runs without the compiler, usually much faster.
+
+Both start with the same work: reading the text and checking its syntax and types. That part is called the *frontend*. They differ in the *backend*, the part that either executes the result or translates it. Basic Next provides both, and they share everything up to the backend.
+
+A program is read, checked, and lowered to a validated *intermediate representation* (BN IR), a simpler internal form of the program. The interpreter executes that representation, and the compiler translates the same representation into machine code through LLVM, the compiler toolkit also used by Clang, Rust, and Swift:
 
 ```
 [ Source .bn ]
@@ -141,7 +165,10 @@ Both tools share one frontend. A program is read, checked, and lowered to a vali
 ```
 
 * `bni` is the executable reference of the language specification. It needs no external compiler, starts immediately, and also powers the editor tooling (`bni lsp`, `bni dap`).
-* `bnc` produces a native executable that needs no interpreter at run time. When a feature cannot be represented faithfully on the target, `bnc` rejects the program with a support diagnostic rather than emitting code that behaves differently from `bni`. This edition publishes no benchmarks; measure the speed of either backend on your own workload.
+* `bnc` produces a native executable that needs no interpreter at run time. If a feature cannot be represented faithfully on the target, `bnc` rejects the program with a support diagnostic, instead of emitting code that behaves differently from `bni`. This edition publishes no benchmarks; measure the speed of either backend on your own workload.
+
+> **Design note: why one frontend for two backends?**
+> Many languages have an interpreter and a compiler written by different people at different times, and they slowly drift apart: a program works in one and fails in the other. Basic Next avoids that by construction. Both tools read the same validated IR, so a program the checker accepts means the same thing to both. And when `bnc` cannot match `bni` exactly, it refuses, because a compiler that silently changes the meaning of your program is worse than one that says no.
 
 ## Toolchain Commands
 
@@ -156,11 +183,13 @@ Both tools share one frontend. A program is read, checked, and lowered to a vali
 | `bni dap` | Serves the Debug Adapter Protocol on standard input and output. |
 | `bnr` | Opens the interactive read-eval-print loop. |
 
-Exit codes follow a standard convention: `0` indicates success, `1` a compilation or language diagnostic error, and `2` invalid command-line flags or missing external tooling.
+The exit codes follow a common convention: `0` means success, `1` means a compilation or language diagnostic error, and `2` means invalid command-line flags or missing external tooling. Scripts and build tools can test these codes to know what happened.
 
 ## Reading a Diagnostic
 
-When a program breaks a rule, the compiler names the rule, the place, and what it expected. Here an `INTEGER` is assigned to a `FLOAT` binding, which Basic Next does not do implicitly:
+Sooner or later, every program is wrong. What matters is how quickly you find out why. A *diagnostic* is the compiler's report of a broken rule. In Basic Next it names the rule, the place, and what was expected.
+
+Here an `INTEGER` is assigned to a `FLOAT` variable, which Basic Next does not do implicitly:
 
 <!-- bn-check: expect-error -->
 ```basic
@@ -183,13 +212,13 @@ error[TYPE_MISMATCH]: Type mismatch: Expected FLOAT64, but found INT32 in bindin
   = help: convert the value or change the receiving declaration to the expected type
 ```
 
-Every diagnostic contains:
+Every diagnostic contains the same parts:
 
 * **Severity:** `error` or `warning`.
-* **Code:** a stable identifier, such as `TYPE_MISMATCH`, that the book and the specification use to name the rule.
+* **Code:** a stable identifier, such as `TYPE_MISMATCH`, that the book and the specification use to name the rule. You can search for it.
 * **Message:** what was expected and what was found. `INTEGER` and `FLOAT` appear as `INT32` and `FLOAT64`, the widths they stand for ([chapter 2](02_values_types_and_variables.md)).
 * **Location:** the file, line, and column, with a `^` under the offending text.
-* **Cause and help:** why the rule applies and what usually fixes it.
+* **Cause and help:** why the rule applies, and what usually fixes it.
 
 The fix here is an explicit conversion, which [chapter 3](03_operators_and_conversions.md) covers:
 
@@ -197,11 +226,11 @@ The fix here is an explicit conversion, which [chapter 3](03_operators_and_conve
 LET b AS FLOAT = a AS FLOAT
 ```
 
-Each chapter ends with a table of the diagnostics it introduced, and [Appendix B](appendices.md#appendix-b-language-diagnostics) collects them all.
+Read diagnostics as a conversation, not as a scolding. One of the principles of Basic Next is that *compilers are lovely teachers*: a good error message tells you not just that you are wrong, but which rule you broke and how to fix it. That is why each chapter ends with a table of the diagnostics it introduced, and [Appendix B](appendices.md#appendix-b-language-diagnostics) collects them all.
 
 ## Configuring Your Editor
 
-Official plugins provide syntax highlighting, indentation, automatic uppercase conversion of keywords, and diagnostics from `bni check` as you edit.
+Official plugins provide syntax highlighting, indentation, automatic uppercase conversion of keywords, and diagnostics from `bni check` as you edit. Automatic uppercase is more helpful than it sounds: you can type `function` and the editor writes `FUNCTION`.
 
 ### Vim and Neovim (`basicnext-vim`)
 
@@ -256,9 +285,13 @@ The main settings are:
 
 ## Summary
 
-The toolchain gives three views of the same program. `bni check` verifies it without running it, `bni run` executes it in the reference interpreter, and `bnc` compiles it to a native executable; all three start from one validated representation, so a program the checker accepts means the same thing to both backends. Every program begins at `FUNCTION Start`, and every statement lives inside a function. Keywords are written in uppercase and every block closes with an explicit `END`, which keeps the structure of a program visible without relying on indentation. When a program breaks a rule, the diagnostic names the rule with a stable code, points to the place, and states what was expected — information the rest of the book uses to explain each rule as it is introduced.
+- The toolchain gives three views of the same program: `bni check` verifies it without running it, `bni run` executes it in the reference interpreter, and `bnc` compiles it to a native executable.
+- All three start from one validated representation, so a program the checker accepts means the same thing to both backends.
+- Every program begins at `FUNCTION Start`, and every statement lives inside a function.
+- Keywords are uppercase, and every block closes with an explicit `END`. The structure of a program is visible without relying on indentation.
+- When a program breaks a rule, the diagnostic names the rule with a stable code, points to the place, and says what was expected. The rest of the book uses these codes to explain each rule as it is introduced.
 
-The next chapter begins the language proper, with the values a program computes and the bindings that hold them.
+The next chapter begins the language proper, with the values a program computes and the variables that hold them.
 
 ---
 

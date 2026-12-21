@@ -2,23 +2,33 @@
 
 [← Previous: Getting Started](01_getting_started.md) · [Contents](toc.md)
 
-Before a program can decide anything or repeat anything, it needs somewhere to keep values and a vocabulary for describing them. This chapter covers that layer: how to document intent in a comment, how to declare variables and constants, what the primitive types guarantee, how values are written as literals, and how to write them to the console. Every example is a complete program whose code sits inside `FUNCTION Start`, the entry point from [chapter 1](01_getting_started.md).
+Before a program can decide anything or repeat anything, it needs somewhere to keep values, and words to describe them. This chapter builds that foundation. We will see:
 
-The organizing idea throughout is that Basic Next requires the type of every binding to be written down and never changes a value's type without being told to. That single decision determines most of what follows, including the diagnostics, so the chapter states the rule in each context and shows what the compiler reports when it is not met.
+- how to explain intent in a comment;
+- how to declare variables and constants;
+- what the primitive types guarantee;
+- how values are written as literals;
+- how to write them to the console.
+
+Every example is a complete program whose code sits inside `FUNCTION Start`, the entry point from [chapter 1](01_getting_started.md).
+
+One idea runs through the whole chapter. Basic Next requires you to write down the type of every binding, and it never changes a value's type unless you tell it to. That single decision shapes most of what follows, including the error messages. So for each new construct we will state the rule and show what the compiler says when you break it.
 
 ## Values, Types, and Bindings
 
-Three notions underlie every program, in any language, and the rest of the chapter refers to them constantly.
+Three ideas underlie every program, in any language. The rest of the chapter uses them constantly, so let us define them carefully.
 
-A *value* is a datum the program computes with: the number `42`, the text `"Alice"`, the truth value `TRUE`. A value exists independently of any name; `42` is the same value wherever it appears.
+A *value* is a piece of data the program computes with: the number `42`, the text `"Alice"`, the truth value `TRUE`. A value exists independently of any name. `42` is the same value wherever it appears.
 
-A *type* is a set of values together with the operations that are meaningful on them (Cardelli and Wegner, 1985). The type `INTEGER` is a range of whole numbers with addition, comparison, and the other integer operations; the type `STRING` is the set of texts with concatenation, indexing, and length. The type of a value therefore determines what may be done with it: two integers may be added, but a text may not be divided. Basic Next checks types before the program runs, from the program text alone — it is *statically typed* — and requires the programmer to write the type of every declaration.
+A *type* is a set of values together with the operations that make sense on them (Cardelli and Wegner, 1985). The type `INTEGER` is a range of whole numbers, with addition, comparison, and the other integer operations. The type `STRING` is the set of texts, with concatenation, indexing, and length. So the type of a value decides what you may do with it: you can add two integers, but you cannot divide a text.
 
-A *binding* associates a name with a value, so that the program can refer to the value by the name. When the value associated with a name can be replaced during execution, the binding is a *variable*; when it cannot, it is a *constant*. Basic Next makes the distinction with two keywords, `LET` and `CONST`. Because every binding in Basic Next has a declared type, the name carries the type with it: wherever `counter` appears, the reader and the compiler both know what kind of value it holds.
+Basic Next checks types before the program runs, from the program text alone. We say it is *statically typed*. It also requires you to write the type of every declaration.
+
+A *binding* connects a name to a value, so the program can refer to the value by its name. If the value can be replaced while the program runs, the binding is a *variable*. If it cannot, it is a *constant*. Basic Next marks the difference with two keywords, `LET` and `CONST`. And because every binding has a declared type, the name carries its type with it: wherever `counter` appears, both the reader and the compiler know what kind of value it holds.
 
 ## Comments
 
-Basic Next has two comment forms: `//` runs to the end of the line, and `/* ... */` spans as many lines as needed.
+A comment is text for the human reader; the compiler ignores it. Basic Next has two forms: `//` runs to the end of the line, and `/* ... */` spans as many lines as needed.
 
 ```basic
 // Reads the next reading from the sensor buffer.
@@ -29,15 +39,28 @@ Basic Next has two comment forms: `//` runs to the end of the line, and `/* ... 
 */
 ```
 
-The distinction worth holding onto is that code already states what a program does, so a comment that repeats it adds a line that can fall out of date without being noticed. What code cannot state is why a particular decision was made: which constraint forced a value, which alternative was rejected and for what reason, which input the function is known not to handle. That is what belongs in a comment.
+Here is the key idea about comments. Code already says *what* a program does, so a comment that repeats it only adds a line that can fall out of date without anyone noticing. What code cannot say is *why* a decision was made: which constraint forced a value, which alternative was rejected and for what reason, which input the function is known not to handle. That is what belongs in a comment.
 
-In practice this means documenting the rationale rather than the mechanics, describing the contract of anything a module exports, updating a comment in the same edit that changes the code it describes, and marking unfinished work with a recognizable token such as `TODO`, `FIXME`, or `NOTE` so that it can be found by searching. A comment explaining a line that would be clear under a better name should be replaced by the better name.
+In practice:
+
+- Explain the reasons, not the mechanics.
+- Describe the contract of anything a module exports.
+- Update a comment in the same edit that changes the code it describes.
+- Mark unfinished work with a searchable token such as `TODO`, `FIXME`, or `NOTE`.
+
+And if a comment only explains a line that would be clear with a better name, replace the comment with the better name.
 
 ## Variables
 
-A variable can be pictured as a named place in which a value is kept. Three moments in the life of a variable are worth distinguishing, because the language treats each one explicitly: its *declaration*, which introduces the name and fixes its type; its *initialization*, which gives it a first value; and its *assignments*, each of which replaces the value with a new one of the same type. The name and the type stay the same throughout; only the value changes.
+You can picture a variable as a labelled box in which a value is kept. A variable has three moments in its life, and the language treats each one explicitly:
 
-A variable is declared with `LET`, followed by its name, `AS`, its type, and optionally an initial value. The type is fixed for the variable's entire lifetime; a binding declared `INTEGER` never holds a `FLOAT`.
+1. Its *declaration* introduces the name and fixes its type.
+2. Its *initialization* gives it a first value.
+3. Each *assignment* replaces the value with a new one of the same type.
+
+The name and the type stay the same throughout; only the value changes.
+
+You declare a variable with `LET`, followed by its name, `AS`, its type, and optionally an initial value. The type is fixed for the variable's whole lifetime. A binding declared `INTEGER` never holds a `FLOAT`.
 
 ```basic
 LET counter AS INTEGER = 10
@@ -52,7 +75,9 @@ Several names of the same type may be declared in one statement, each with its o
 LET first, second AS STRING = "auto", "bus"
 ```
 
-Omitting the initializer is allowed for the scalar types, and the binding takes the documented default for its type: `0` or `0.0` for numeric types, `FALSE` for `BOOLEAN`, and the empty string for `STRING`. A few kinds of type introduced later have no default and always need an initializer; each is pointed out where it appears.
+For the scalar types you may leave out the initializer. The binding then takes the documented default for its type: `0` or `0.0` for numbers, `FALSE` for `BOOLEAN`, and the empty string for `STRING`. A few kinds of type introduced later have no default and always need an initializer; we will point each one out when it appears.
+
+Why a default at all, instead of leaving the box empty? In C, a local variable without an initializer holds whatever bits happened to be in memory, and reading it is undefined behaviour. That has caused countless bugs. In Basic Next, every variable always holds a valid value of its type.
 
 ```basic
 LET score AS INTEGER     // 0
@@ -70,28 +95,29 @@ LET message = "Hello"
 error[E0101]: Syntax error: a binding declaration requires AS TYPE.
 ```
 
-The reason for the rule is that a reader of a declaration should not have to evaluate the initializer, or trace a chain of function calls, to know what the binding holds. Writing the type also makes the declaration the place where a wrong assumption is caught, rather than the first arithmetic operation that depends on it.
+> **Design note: why no type inference for `LET`?**
+> Many modern languages let you write `let message = "Hello"` and work out the type for you. It saves a few keystrokes when writing. But code is read far more often than it is written, and with inference the reader must evaluate the initializer, or trace a chain of function calls, to know what the binding holds. Writing the type also turns the declaration into a checkpoint: if your assumption is wrong, the error appears here, at the declaration, and not three lines later at the first arithmetic that depends on it. This is the principle of *readability first*.
 
 The one exception is a destructuring `LET`, which splits a vector or a `STRUCT` into several bindings; it is introduced with those types in [chapter 6](06_vectors_strings_and_structs.md).
 
-Names are worth spending thought on at this point, because Basic Next gives no way to recover meaning that a name fails to carry. Prefer a name that states what the value is in the problem being solved — `remainingAttempts`, `unitPrice`, `isEligible` — over one that describes its representation or its position in a loop. A name whose meaning requires a comment to explain is a name that has not been chosen yet.
+Names deserve some thought, because nothing else in the program can recover meaning that a name fails to carry. Prefer a name that says what the value *is* in the problem you are solving, such as `remainingAttempts`, `unitPrice`, or `isEligible`, over one that describes its representation or its position in a loop. If a name needs a comment to explain it, you have not finished choosing it.
 
 ### Identifier Naming and Reserved Words
 
-Variable and constant names are identifiers. An identifier begins with an ASCII letter or an underscore (`_`), followed by any combination of ASCII letters, digits, or underscores. Identifiers are case-sensitive: `totalScore` and `TotalScore` are distinct bindings.
+Variable and constant names are *identifiers*. An identifier begins with an ASCII letter or an underscore (`_`), followed by any mix of ASCII letters, digits, and underscores. Identifiers are case-sensitive: `totalScore` and `TotalScore` are two different bindings.
 
-Only the exact uppercase spelling of a reserved word is a keyword, and a keyword cannot stand where a name belongs. Other spellings are where the specification and the toolchain part ways. The 0.6 specification reserves every case variation of a reserved word, so that `for`, `For`, `while`, `let`, or `string` would be rejected with `RESERVED_IDENTIFIER`; the 0.6.10 toolchain does not yet perform that check, and both of the following compile and run:
+Only the exact uppercase spelling of a reserved word is a keyword, and a keyword cannot stand where a name belongs. Other spellings are where the specification and the toolchain part ways. The specification reserves every case variation of a reserved word, so `for`, `For`, `while`, `let`, or `string` should be rejected with `RESERVED_IDENTIFIER`. The current toolchain (0.7.6) does not yet perform that check, and both of the following compile and run:
 
 ```basic
-LET for AS INTEGER = 0       // Accepted by 0.6.10; reserved by the specification
-LET string AS STRING = "ok"  // Accepted by 0.6.10; reserved by the specification
+LET for AS INTEGER = 0       // Accepted by 0.7.6; reserved by the specification
+LET string AS STRING = "ok"  // Accepted by 0.7.6; reserved by the specification
 ```
 
-Treat the rule as binding regardless. A name that differs from a keyword only in case forces the reader to look twice at every use, and it will stop compiling as soon as the toolchain enforces what the specification already states.
+Follow the rule anyway. A name that differs from a keyword only in case makes the reader look twice at every use, and it will stop compiling as soon as the toolchain enforces what the specification already says.
 
 ## Constants
 
-Many values in a program are not meant to change: a limit, a conversion factor, the name of the application. Declaring such a value as a constant states that fact in the program, and lets the compiler enforce it. A constant is a binding that is initialized once and never assigned again; a reader who sees its declaration knows its value everywhere it is used.
+Many values in a program are not meant to change: a limit, a conversion factor, the name of the application. Declaring such a value as a constant writes that fact into the program, and lets the compiler enforce it. A constant is initialized once and never assigned again, so a reader who sees its declaration knows its value everywhere it is used.
 
 `CONST` declares a binding that cannot be reassigned. It always requires an initializer, and an attempt to assign to it is rejected:
 
@@ -103,7 +129,7 @@ CONST MAX_USERS AS INTEGER = 100
 error[TYPE_MISMATCH]: Expected mutable binding, but found CONST 'MAX_USERS' in assignment target.
 ```
 
-The type may be omitted when the initializer is a direct scalar literal, in which case it is inferred: a whole number gives `INTEGER` (that is, `INT32`), a decimal number gives `FLOAT` (`FLOAT64`), `TRUE` and `FALSE` give `BOOLEAN`, and quoted text gives `STRING`.
+Unlike `LET`, a `CONST` may leave out the type when the initializer is a plain scalar literal. The type is then inferred. (This is safe because the reader can see the literal right there; there is nothing to trace.) a whole number gives `INTEGER` (that is, `INT32`), a decimal number gives `FLOAT` (`FLOAT64`), `TRUE` and `FALSE` give `BOOLEAN`, and quoted text gives `STRING`.
 
 ```basic
 CONST LIMIT = 100          // INT32
@@ -129,11 +155,11 @@ CONST AREA AS INTEGER = 4 * 5
 
 A constant must fit its type. `CONST WIDE = 0x80000000` is rejected because the inferred `INT32` cannot hold it, and `CONST FLAGS AS UINT32 = -1` is rejected because an unsigned type has no negative values.
 
-Constants are the mechanism for removing unexplained literals from code. A `100` appearing in three conditions is three independent facts that happen to agree; `MAX_USERS` is one fact referenced three times, and changing it is one edit rather than a search. Declare the constant where the value's meaning belongs — inside the function when only that function is concerned, at module level with `EXPORT` when it is part of the module's contract ([chapter 8](08_modules.md)) — and name it for what it limits rather than for its value.
+Constants are the cure for unexplained numbers in code, sometimes called *magic numbers*. A `100` appearing in three conditions is three independent facts that happen to agree. `MAX_USERS` is one fact referenced three times, and changing it is one edit instead of a search. Declare the constant where its meaning belongs: inside the function when only that function cares, or at module level with `EXPORT` when it is part of the module's contract ([chapter 8](08_modules.md)). And name it for what it limits, not for its value: `MAX_USERS`, never `ONE_HUNDRED`.
 
 ## Inspecting a Type
 
-`TYPEOF(expression)` returns the canonical name of an expression's static type as a `STRING`. The aliases report their underlying representation, which makes it a useful way to confirm what an inferred constant actually is:
+`TYPEOF(expression)` returns the name of an expression's static type as a `STRING`. Aliases report their underlying representation, so it is a handy way to confirm what an inferred constant really is:
 
 ```basic
 FUNCTION Start() AS VOID
@@ -149,19 +175,24 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-`TYPEOF` reports the type known at compile time. It is a diagnostic aid for the programmer, not a mechanism for branching on types at runtime.
+`TYPEOF` reports the type known at compile time. It is a tool for you, the programmer, to check your understanding. It is not a way to make decisions based on types while the program runs.
 
 ## Primitive Types
 
-The *primitive* types are the ones the language provides directly and that are not built from other types: numbers, truth values, text, and time. The composite types of later chapters — vectors, structures, classes — are all assembled from them.
+The *primitive* types are the ones the language provides directly, not built from other types: numbers, truth values, text, and time. The composite types of later chapters (vectors, structures, classes) are all assembled from them.
 
 ### Numeric Types
 
-A computer represents a number in a fixed number of bits, and the choice of representation decides which numbers can be represented at all. An *integer* type of `n` bits holds whole numbers in a fixed range: from −2<sup>n−1</sup> to 2<sup>n−1</sup> − 1 when it is *signed*, and from 0 to 2<sup>n</sup> − 1 when it is *unsigned*. A *floating-point* type holds an approximation of a real number in the format of the IEEE 754 standard (IEEE, 2019): most decimal fractions, `0.1` among them, have no exact representation and are rounded to the nearest one that does (Goldberg, 1991). Integer arithmetic is therefore exact within its range, and floating-point arithmetic is approximate everywhere.
+A computer stores a number in a fixed number of bits, and that choice decides which numbers can be stored at all. There are two families:
+
+- An *integer* type of `n` bits holds whole numbers in a fixed range: from −2<sup>n−1</sup> to 2<sup>n−1</sup> − 1 when it is *signed*, and from 0 to 2<sup>n</sup> − 1 when it is *unsigned*. An 8-bit signed integer, for example, holds −128 to 127.
+- A *floating-point* type holds an approximation of a real number, in the format of the IEEE 754 standard (IEEE, 2019). Most decimal fractions, `0.1` among them, have no exact binary representation and are rounded to the nearest one that does (Goldberg, 1991). It is the same reason 1/3 cannot be written exactly in decimal.
+
+So integer arithmetic is exact within its range, and floating-point arithmetic is approximate everywhere.
 
 The two general-purpose numeric types are `INTEGER`, a signed 32-bit integer identical to `INT32`, and `FLOAT`, an IEEE 754 double-precision number identical to `FLOAT64`. Use them unless a specific width is required by the problem.
 
-When it is — a binary file format, a hardware register, a protocol field — the fixed-width types state the layout exactly. The signed types are `INT8`, `INT16`, `INT32`, and `INT64`; the unsigned types are `BYTE` (unsigned 8-bit), `UINT16`, `UINT32`, and `UINT64`; the floating-point types are `FLOAT32` and `FLOAT64`. `TIMESTAMP` is an alias for `INT64` with a documented meaning, described below.
+When it is (a binary file format, a hardware register, a protocol field), the fixed-width types state the layout exactly. The signed types are `INT8`, `INT16`, `INT32`, and `INT64`; the unsigned types are `BYTE` (unsigned 8-bit), `UINT16`, `UINT32`, and `UINT64`; the floating-point types are `FLOAT32` and `FLOAT64`. `TIMESTAMP` is an alias for `INT64` with a documented meaning, described below.
 
 Integer arithmetic in Basic Next does not wrap. An operation whose result falls outside the range of its type raises `NUMERIC_OVERFLOW` at runtime, naming the value and the target type:
 
@@ -174,17 +205,18 @@ n = n + 1
 error[NUMERIC_OVERFLOW]: Numeric overflow: Numeric overflow while converting 128 to INT8.
 ```
 
-This is a deliberate trade. Wraparound is faster and is what most languages inherit from the hardware, but a program that wraps continues running with a value that is arithmetically wrong, and the consequence surfaces somewhere else entirely. Halting at the operation that overflowed puts the failure where the cause is.
+> **Design note: why not wrap around?**
+> In C, Java, and most languages that follow the hardware, `127 + 1` in an 8-bit integer silently becomes `-128`. Wraparound is fast, but a program that wraps keeps running with a value that is arithmetically wrong, and the damage shows up somewhere else entirely. In 1996 the first Ariane 5 rocket was destroyed 37 seconds after launch because a 64-bit floating-point value was converted to a 16-bit integer that could not hold it. Basic Next makes the opposite trade: it stops at the operation that overflowed, so the failure appears where the cause is.
 
 Floating-point values follow IEEE 754, including the special values `NAN`, `INF`, and `-INF`. `NAN` is not equal to itself, so testing for it uses `IS NAN` rather than `=`.
 
 ### `BOOLEAN`
 
-`BOOLEAN` has exactly two values, `TRUE` and `FALSE`, and no other type is interchangeable with it. `PRINT` renders them as `TRUE` and `FALSE`. The consequences for conditions are the subject of [chapter 4](04_control_flow.md).
+`BOOLEAN` has exactly two values, `TRUE` and `FALSE`, and no other type can stand in for it. In C, `0` means false and any other number means true; in Basic Next, a number is a number and a condition is a `BOOLEAN`. `PRINT` renders them as `TRUE` and `FALSE`. The consequences for conditions are the subject of [chapter 4](04_control_flow.md).
 
 ### `STRING`
 
-A `STRING` is an immutable sequence of Unicode scalar values, written between double quotes. A literal cannot span a line break.
+A `STRING` is a piece of text: an immutable sequence of Unicode scalar values (roughly, characters), written between double quotes. A literal cannot span a line break.
 
 `LEN(s)` gives the number of scalar values, and `s[i]` gives the scalar at a zero-based index as a `STRING` of length one. An index outside `0` through `LEN(s) - 1` raises `INDEX_OUT_OF_BOUNDS`.
 
@@ -198,13 +230,18 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-The last two lines illustrate a distinction that matters whenever text leaves the program. `LEN` counts characters in the sense a reader means; `SIZEOF` gives the size in bytes of the UTF-8 encoding, which is larger whenever the text contains a character outside ASCII. Use `LEN` for indexing and for anything presented to a person, and `SIZEOF` for buffers and storage.
+The last two lines show a difference that matters whenever text leaves the program. `LEN` counts characters, in the sense a reader means. `SIZEOF` gives the size in bytes of the UTF-8 encoding, which is larger whenever the text contains a character outside ASCII: `é` takes two bytes. Use `LEN` for indexing and for anything shown to a person, and `SIZEOF` for buffers and storage.
 
-Strings are immutable: `s[i]` is not an assignment target, there is no slice syntax, and there is no `CHAR` type. Two global functions convert between a character and its code point: `ASC(text)` returns the scalar value of the first character as `INTEGER OR Error`, and `CHAR(code)` returns a one-character `STRING OR Error`. The `OR Error` in those types means the call can fail and hand back an error instead of a value; [chapter 7](07_alternatives_and_errors.md) shows how a program handles that. Both return `Error` rather than stopping — for an empty string and for a code that is not a valid scalar value, respectively — and neither requires an import.
+Strings are immutable: `s[i]` is not an assignment target, there is no slice syntax, and there is no `CHAR` type. (Chapter 6 explains why immutable strings make programs easier to reason about.) Two global functions convert between a character and its code point: `ASC(text)` returns the scalar value of the first character as `INTEGER OR Error`, and `CHAR(code)` returns a one-character `STRING OR Error`. The `OR Error` in those types means the call can fail and hand back an error instead of a value; [chapter 7](07_alternatives_and_errors.md) shows how a program handles that. Both return `Error` rather than stopping: `ASC` for an empty string, and `CHAR` for a code that is not a valid scalar value. Neither requires an import.
 
 ### Temporal Types
 
-Four types describe time. `TIMESTAMP` is an `INT64` count of milliseconds since the Unix epoch in UTC. `DATE`, `TIME`, and `TIMEZONE` are distinct value types for a calendar date, a clock time, and a zone identifier. Their defaults are what an uninitialized binding takes:
+Four types describe time:
+
+- `TIMESTAMP` is an `INT64` count of milliseconds since the Unix epoch (midnight, 1 January 1970, UTC). It names an exact instant.
+- `DATE` is a calendar date, `TIME` a clock time, and `TIMEZONE` a zone identifier. They are separate value types.
+
+Why separate types instead of one "date-time"? Because they answer different questions. "When did the server receive this request?" is an instant. "What is my birthday?" is a date, the same in every time zone. Mixing them is a rich source of off-by-one-day bugs. The defaults are what an uninitialized binding takes:
 
 ```basic
 FUNCTION Start() AS VOID
@@ -221,9 +258,9 @@ These types have no literal form. [Chapter 11](11_standard_library.md) shows how
 
 ## Literals
 
-A literal is a value written directly in the source: `42`, `0.5`, `"Alice"`, `TRUE`. Basic Next has a deliberately small set of literal forms, and each one is spelled exactly one way. This section lists all of them, states what type each one takes, and shows the diagnostics for the spellings that other languages accept and Basic Next does not.
+A *literal* is a value written directly in the source: `42`, `0.5`, `"Alice"`, `TRUE`. Basic Next has a deliberately small set of literal forms, and each one is spelled exactly one way. This section lists them all, says what type each one takes, and shows the errors for the spellings that other languages accept and Basic Next does not.
 
-The rule that governs every numeric literal is that it states a value, not a type. A literal has a default type, `INTEGER` for a whole number and `FLOAT` for a number with a decimal point, but when it is written where a type is already declared it takes that type, provided the value fits. How `CONST` uses the default type to infer a constant's type is covered in [Constants](#constants); this section is about the literals themselves.
+One rule governs every numeric literal: it states a *value*, not a type. A literal has a default type (`INTEGER` for a whole number, `FLOAT` for a number with a decimal point), but when you write it where a type is already declared, it takes that type, provided the value fits. How `CONST` uses the default type to infer a constant's type is covered in [Constants](#constants); this section is about the literals themselves.
 
 ### Integer Literals
 
@@ -244,7 +281,7 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-Leading zeros in a decimal literal are allowed and mean nothing: `007` is seven, not an octal number. There is no octal form, no digit separator, and no type suffix. `0o17`, `1_000`, `0XFF`, and `0b102` are all rejected by the lexer, which reports the whole malformed token:
+Leading zeros in a decimal literal are allowed and mean nothing: `007` is seven. In C and JavaScript, `010` is eight, because a leading zero means octal, and that surprise has bitten many programmers. Basic Next has no octal form, no digit separator, and no type suffix. `0o17`, `1_000`, `0XFF`, and `0b102` are all rejected by the lexer, which reports the whole malformed token:
 
 ```
 error[E0001]: Lexical error: Found 'malformed numeric literal '1_000'', but expected a valid Basic Next token.
@@ -264,7 +301,7 @@ LET n AS INT8 = -129       // TYPE_MISMATCH: INT8 holds -128 through 127
 error[TYPE_MISMATCH]: Type mismatch: Expected BYTE, but found INT32 in binding initializer.
 ```
 
-The message reports `INT32` because that is the literal's default type; what it means is that the value does not fit `BYTE`. When a whole number is too large for `INTEGER`, declare the binding with a wider type — `INT64`, `UINT32`, `UINT64` — and the literal takes that type. Hexadecimal is no exception: `0xFFFFFFFF` fits a `UINT32` and is accepted there, but it is not a negative `INT32` bit pattern, as it would be in C.
+The message reports `INT32` because that is the literal's default type; what it means is that the value does not fit `BYTE`. When a whole number is too large for `INTEGER`, declare the binding with a wider type (`INT64`, `UINT32`, `UINT64`) and the literal takes that type. Hexadecimal is no exception: `0xFFFFFFFF` fits a `UINT32` and is accepted there, but it is not a negative `INT32` bit pattern, as it would be in C.
 
 ### Floating-Point Literals
 
@@ -283,7 +320,7 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-`.5`, `1.`, and `1e10` are lexical errors. A very large or very small number is written out in full, or computed from a constant in the `BNMath` module ([chapter 11](11_standard_library.md)):
+`.5`, `1.`, and `1e10` are lexical errors. Requiring digits on both sides of the point makes a number impossible to misread: `.5` is easy to overlook in small print, and `1.` can look like the end of a sentence. A very large or very small number is written out in full, or computed from a constant in the `BNMath` module ([chapter 11](11_standard_library.md)):
 
 ```
 error[E0001]: Lexical error: Found 'malformed numeric literal '1e10'', but expected a valid Basic Next token.
@@ -296,7 +333,7 @@ A floating-point literal is `FLOAT` by default and becomes `FLOAT32` when stored
 error[TYPE_MISMATCH]: Type mismatch: Expected INT32, but found FLOAT64 in binding initializer.
 ```
 
-Floating-point literals are binary approximations of the decimal text, so `0.1 + 0.2` prints `0.30000000000000004`. That is IEEE 754 arithmetic, not a fault of the literal; compare floating-point results with a tolerance rather than with `=`.
+Floating-point literals are binary approximations of the decimal text, so `0.1 + 0.2` prints `0.30000000000000004`. That is IEEE 754 arithmetic, the same in every language, not a fault of the literal. Compare floating-point results with a tolerance, not with `=`.
 
 ### `NAN` and `INF`
 
@@ -310,7 +347,7 @@ The two `BOOLEAN` values are the literals `TRUE` and `FALSE`. No number or strin
 
 A string literal is text between double quotes. Single quotes do not delimit a string, and a literal must close on the line it opens: there is no multi-line string.
 
-Inside a literal there are exactly two escape sequences: `\"` for a double quote and `\\` for a backslash.
+Inside a literal there are exactly two escape sequences: `\"` for a double quote and `\\` for a backslash. There is no `\n` or `\t`. Each `PRINT` already ends its line, and invisible characters hidden inside a literal are a classic source of confusion: a tab and four spaces look the same on screen.
 
 ```basic
 FUNCTION Start() AS VOID
@@ -346,7 +383,7 @@ Source files are UTF-8, and a literal may contain any Unicode character that is 
 
 ## Writing Output: `PRINT`
 
-`PRINT` writes its arguments to standard output followed by a newline. Arguments separated by commas are printed with a single space between them; joining with `+` concatenates without adding anything. `PRINT` with no arguments writes an empty line.
+`PRINT` writes its arguments to standard output, followed by a newline. Arguments separated by commas are printed with a single space between them. Joining with `+` concatenates the text without adding anything. `PRINT` with no arguments writes an empty line.
 
 ```basic
 FUNCTION Start() AS VOID
@@ -363,13 +400,13 @@ The two forms above produce the same output here only because the literal ends w
 
 ## Choosing Types Deliberately
 
-Three habits follow from the rules in this chapter and are worth adopting from the first program.
+Three habits follow from the rules in this chapter. They are worth adopting from your very first program.
 
-Declare the type that matches the meaning of the value, not the one that makes the current line compile. A count of retries is an `INTEGER`; a byte read from a file is a `BYTE`; a ratio is a `FLOAT`. When a declaration forces a cast at every use, the declaration is usually the thing to change.
+**Choose the type that matches the meaning.** Declare the type that matches the meaning of the value, not the one that makes the current line compile. A count of retries is an `INTEGER`; a byte read from a file is a `BYTE`; a ratio is a `FLOAT`. When a declaration forces a cast at every use, the declaration is usually the thing to change.
 
-Use `INTEGER` and `FLOAT` by default and reach for a fixed width when the layout is part of the problem. A narrower type does not make a program faster in any way a beginner will measure, and it introduces an overflow boundary that must be respected.
+**Use the defaults.** Use `INTEGER` and `FLOAT` by default, and reach for a fixed width only when the layout is part of the problem. A narrower type does not make a program faster in any way a beginner will measure, and it introduces an overflow boundary that must be respected.
 
-Replace a literal with a named constant as soon as it appears in a condition or is used more than once. The name is where the reasoning lives, and it is the only part of the program that can explain why the number is what it is.
+**Name your numbers.** Replace a literal with a named constant as soon as it appears in a condition or is used more than once. The name is where the reasoning lives, and it is the only part of the program that can explain why the number is what it is.
 
 ## Diagnostics Introduced in This Chapter
 
@@ -384,9 +421,14 @@ Replace a literal with a named constant as soon as it appears in a condition or 
 
 ## Summary
 
-Every binding states its type, and the type does not change. Constants fix a name to a value and are the place where a number's meaning is recorded. Integers do not wrap, and a literal must fit the type it is stored in. `PRINT` writes values separated by spaces and ends the line.
+- Every binding states its type, and the type does not change.
+- Uninitialized variables take a defined default, never garbage.
+- Constants fix a name to a value, and are the place where a number's meaning is recorded.
+- Integers do not wrap, and a literal must fit the type it is stored in.
+- Each literal has exactly one spelling.
+- `PRINT` writes values separated by spaces and ends the line.
 
-Each of these makes a program longer to write and shorter to reason about. The next chapter combines values with operators and converts between types, always explicitly.
+Each of these rules makes a program a little longer to write and much shorter to reason about. The next chapter combines values with operators and converts between types, always explicitly.
 
 ## References
 
