@@ -2,21 +2,37 @@
 
 [← Previous: Operators and Conversions](03_operators_and_conversions.md) · [Contents](toc.md)
 
-*Control flow* is the order in which the statements of a program are executed. A program whose statements run once, in the order written, can only compute a fixed formula; useful software must also choose between alternatives and repeat work until a condition holds. Böhm and Jacopini (1966) showed that three ways of composing statements are sufficient to express any computation: *sequence*, in which statements run one after another; *selection*, in which a condition chooses which of two statements runs; and *iteration*, in which a statement repeats while a condition holds. Dijkstra (1968) drew the practical consequence: a program built only from these three forms, each with a single entry and a single exit, can be read and reasoned about from top to bottom, whereas unrestricted jumps (`GOTO`) make its behaviour depend on paths that the text does not show. This discipline is called *structured programming*, and Basic Next follows it strictly: it has selection (`IF`), several forms of iteration (`WHILE`, `REPEAT`, `FOR`), and no `GOTO`.
+So far, every program we have written runs its statements once, from top to bottom, and then stops. That is fine for a calculator, but not for much else. Real programs must make decisions ("if the file is missing, print an error") and repeat work ("for every line in the file, count the words"). The order in which a program runs its statements is called its *control flow*, and this chapter is about controlling it.
 
-A *condition* is an expression whose value decides which way control goes. Basic Next adds three rules of its own to the structured forms:
+## A Little History: Why There Is No `GOTO`
 
-* Every construct opens with a keyword and closes with an explicit `END`.
-* Every condition must evaluate to a `BOOLEAN`.
-* Every loop exit or continuation explicitly names the kind of loop it affects.
+Early programming languages, including the original BASIC, controlled the flow of a program mainly with `GOTO`, a statement that jumps to any line. `GOTO` is simple and powerful. It is also a very good way to write programs that nobody can understand. When any line may jump to any other line, you cannot read a program from top to bottom. To know what happens at line 200 you must find every line that might jump there, and every line that might jump to those. Programs written this way were called *spaghetti code*, and the name was not a compliment.
 
-These rules make the control structure of a program visible without relying on indentation, and they turn several common logic defects into compile-time errors.
+In 1966, Böhm and Jacopini proved a surprising result: you never actually need `GOTO`. Any computation can be written using only three ways of combining statements:
+
+* **Sequence**: do one thing, then the next.
+* **Selection**: use a condition to choose between two things.
+* **Iteration**: repeat something while a condition holds.
+
+Two years later, Edsger Dijkstra wrote a famous letter titled "Go To Statement Considered Harmful". His point was practical. If a program is built only from these three forms, and each form has one way in and one way out, then you *can* read it from top to bottom and understand what it does. This style is called *structured programming*, and today almost every language follows it.
+
+Basic Next follows it strictly. It has selection (`IF`), several kinds of iteration (`WHILE`, `REPEAT`, `FOR`), and no `GOTO` at all.
+
+On top of that, Basic Next adds three rules of its own:
+
+1. Every construct opens with a keyword and closes with a matching `END`, such as `END IF` or `END WHILE`.
+2. Every condition must be a `BOOLEAN`.
+3. Every statement that leaves or skips part of a loop must name the kind of loop it affects.
+
+These rules mean you can see the structure of a program from its words, without depending on indentation, and they turn several common mistakes into compile-time errors. We will look at each rule as we go.
 
 ## Conditions Are Boolean
 
-A condition in Basic Next must have the static type `BOOLEAN`. Integers, strings, pointers, and object references are never implicitly treated as true or false.
+A *condition* is an expression that decides which way the program goes. In Basic Next, a condition must have the type `BOOLEAN`: it must be `TRUE` or `FALSE`, and nothing else.
 
-The compiler rejects truthy or falsy checks:
+That sounds obvious, but many languages are more relaxed. In C, Python, and JavaScript you may write `if (count)` and the language quietly treats `0` as false and any other number as true. Empty strings, empty lists, and null pointers often count as false too. This idea is called *truthiness*.
+
+Basic Next has no truthiness. If you use an integer as a condition, the compiler stops you:
 
 ```basic
 LET pending AS INTEGER = 0
@@ -30,7 +46,7 @@ END IF
 error[TYPE_MISMATCH]: Type mismatch: Expected BOOLEAN, but found INT32 in condition.
 ```
 
-The comparison must be stated explicitly:
+To fix it, write the comparison you actually mean:
 
 ```basic
 IF pending > 0 THEN
@@ -38,9 +54,9 @@ IF pending > 0 THEN
 END IF
 ```
 
-Requiring an explicit `BOOLEAN` eliminates ambiguities common in languages where `0`, `""`, or `NULL` might be interpreted as false, ensuring the programmer's threshold is clearly documented in the code.
+Why insist on this? Because `IF pending` hides a decision. Did the author mean "more than zero"? "Not zero"? What if `pending` can be negative? With `pending > 0` there is nothing to guess: the test is written down, in the code, for everyone to see.
 
-When a condition represents domain logic rather than a simple comparison, encapsulate it in a descriptive helper:
+When a condition expresses a rule of the problem rather than a simple comparison, give it a name. Store it in a `BOOLEAN` variable whose name says what the rule means:
 
 ```basic
 LET reading AS INTEGER = 105
@@ -52,9 +68,13 @@ IF isOutOfRange THEN
 END IF
 ```
 
+Now the `IF` reads almost like English: "if the reading is out of range".
+
 ## The Block `IF`
 
-The standard form of `IF` evaluates a condition, executes the corresponding block, and closes with `END IF`. Additional branches are chained using `ELSE IF` (written as two separate words), and a fallback branch uses `ELSE`:
+`IF` is the basic tool for making a decision. It checks a condition and runs a block of statements only when the condition is `TRUE`. The block ends with `END IF`.
+
+Often there are more than two possibilities. You can add extra tests with `ELSE IF` (two words), and a final fallback with `ELSE`:
 
 ```basic
 LET score AS INTEGER = 85
@@ -68,25 +88,27 @@ ELSE
 END IF
 ```
 
-Branches are evaluated sequentially from top to bottom. The first condition that evaluates to `TRUE` runs, and all subsequent branches are skipped. Conditions must be ordered from most specific to least specific.
+The conditions are checked in order, from top to bottom. The first one that is `TRUE` wins: its block runs, and all the others are skipped. That means the order matters. With a score of 95, both `score >= 90` and `score >= 80` are true, but only "Grade: A" is printed, because that test comes first. If you swapped the two tests, every A student would get a B. So put the most specific test first and the most general one last.
 
-The `ELSE` branch is optional. When no action is needed if all conditions fail, omit the `ELSE` clause rather than leaving an empty block.
+The `ELSE` branch is optional. If there is nothing to do when every test fails, just leave it out. An empty `ELSE` block adds lines and says nothing.
 
 ## The Single-Line `IF`
 
-When a conditional branch consists of only a single simple statement, it can be written entirely on one line without `END IF`:
+Sometimes a decision is so small that a full block feels heavy. For these cases there is a single-line form, with no `END IF`:
 
 ```basic
 IF retries > 3 THEN PRINT "giving up" ELSE PRINT "retrying"
 ```
 
-This form is restricted by design:
+This form is deliberately limited:
 
-* Each branch admits only one simple statement (such as an assignment, `PRINT`, `RETURN`, `STOP`, `EXIT`, or `CONTINUE`).
-* Compound statements, such as loops or nested `IF` statements, are forbidden.
-* The entire construct must reside on a single physical line.
+* Each branch may hold only one simple statement, such as an assignment, `PRINT`, `RETURN`, `STOP`, `EXIT`, or `CONTINUE`.
+* Loops and nested `IF` statements are not allowed.
+* The whole thing must fit on one line.
 
-Attempting to add `END IF` to a single-line statement causes a syntax error, because the statement is already closed at the end of the line:
+The limits are the point. The single-line `IF` is for quick checks, not for logic. Once a branch needs two statements, switch to the block form.
+
+Because the single-line form ends at the end of the line, adding `END IF` is an error. The statement is already closed, and the compiler does not know what the extra `END IF` belongs to:
 
 ```basic
 IF active THEN PRINT "running" END IF
@@ -96,11 +118,19 @@ IF active THEN PRINT "running" END IF
 error[E0101]: Syntax error: unexpected token after expression.
 ```
 
-Use the single-line form for simple guards. If a branch requires more than one statement, use the block `IF ... END IF` form.
+## Loops
+
+A *loop* repeats a block of statements. Each pass through the block is called an *iteration*. Every loop needs some way of knowing when to stop, and the three kinds of loop in Basic Next differ mainly in how they make that decision:
+
+| Loop | When it checks | Best for |
+| --- | --- | --- |
+| `WHILE` | before each iteration | "keep going as long as..." |
+| `REPEAT ... UNTIL` | after each iteration | "do it once, then repeat until..." |
+| `FOR` | counts a fixed range | "do it for each number from A to B" |
 
 ## Pre-Condition Loops: `WHILE`
 
-A `WHILE` loop checks its condition before every iteration, including the first. If the condition is initially `FALSE`, the body never executes:
+A `WHILE` loop checks its condition *before* each iteration, including the very first one. As long as the condition is `TRUE`, the body runs again. If the condition is `FALSE` from the start, the body never runs at all.
 
 ```basic
 LET remaining AS INTEGER = 5
@@ -114,9 +144,13 @@ END WHILE
 PRINT sum    // 15
 ```
 
+Trace it by hand once. `remaining` starts at 5, so the body runs and `sum` becomes 5. Then `remaining` is 4, and `sum` becomes 9, then 12, 14, and 15. When `remaining` reaches 0, the condition is `FALSE` and the loop ends.
+
+Notice that something inside the body must eventually make the condition `FALSE`. Here it is `remaining--`. Forget that line and the loop never ends. This is called an *infinite loop*, and every programmer writes one sooner or later.
+
 ## Post-Condition Loops: `REPEAT ... UNTIL`
 
-A `REPEAT` loop executes its body first, then evaluates the condition after `UNTIL`. The loop continues while the condition is `FALSE` and terminates when it evaluates to `TRUE`. The block closes with `END REPEAT`:
+A `REPEAT` loop works the other way around. It runs the body *first*, and only then checks the condition after `UNTIL`. It stops when the condition becomes `TRUE`. The block closes with `END REPEAT`.
 
 ```basic
 LET count AS INTEGER = 0
@@ -127,7 +161,8 @@ REPEAT
 UNTIL count >= 3
 END REPEAT
 ```
-Use `REPEAT ... UNTIL` when the body must run at least once before the condition can be checked. Here the loop keeps rolling a (deterministic) die until it shows six:
+
+Because the test comes at the end, the body always runs at least once. That is exactly what you want when you cannot check the condition until you have done the work. Think of rolling a die until you get a six: you have to roll before you can look. The example below uses a simple formula instead of real randomness, so that it gives the same output every time:
 
 ```basic
 FUNCTION Start() AS VOID
@@ -151,11 +186,11 @@ attempt 4 rolled 5
 attempt 5 rolled 6
 ```
 
-Unlike `WHILE`, which states a condition for continuing, `UNTIL` states the condition for stopping.
+Pay attention to the meaning of the condition. `WHILE` states when to *keep going*. `UNTIL` states when to *stop*. Mixing them up is a common beginner mistake, so read `UNTIL roll = 6` aloud: "repeat until the roll is six".
 
 ## Counted Loops: `FOR`
 
-A counted `FOR` loop declares its counter variable and integer type in the header, running from the start value through the end value inclusively:
+Very often you know in advance how many times a loop should run: once for each number from 1 to 10, or once for every second day of the month. You could write this with `WHILE` and a counter, but you would have to declare the counter, set it, test it, and remember to increase it. Forget any one of these steps and you have a bug. The `FOR` loop does all four for you, in one line:
 
 ```basic
 FOR i AS INTEGER = 0 TO 8 STEP 2
@@ -163,16 +198,24 @@ FOR i AS INTEGER = 0 TO 8 STEP 2
 END FOR
 ```
 
-* `STEP` defaults to `1` when omitted.
-* `STEP 0` is rejected at compile time with `TYPE_MISMATCH`.
-* Negative step values count downwards (`FOR i AS INTEGER = 5 TO 1 STEP -2` visits 5, 3, and 1).
-* If the starting value is past the ending value in the direction of the step, the loop body does not execute.
+The header says: declare a counter `i` of type `INTEGER`, start it at 0, add 2 after each iteration, and stop after the iteration where it reaches 8. Both ends are *inclusive*: the loop runs for 0 and for 8.
 
-Avoid modifying the loop variable inside a `FOR` loop body. If the iteration count depends on dynamic runtime conditions, use a `WHILE` loop instead. Iterating over the elements of a vector, with `FOR EACH`, is covered with vectors in [chapter 6](06_vectors_strings_and_structs.md).
+A few details:
+
+* If you leave out `STEP`, it is `1`.
+* `STEP 0` would loop forever, so it is rejected at compile time with `TYPE_MISMATCH`.
+* A negative step counts down. `FOR i AS INTEGER = 5 TO 1 STEP -2` visits 5, 3, and 1.
+* If the start is already past the end, in the direction of the step, the body does not run at all.
+
+Do not change the loop counter inside the body. The whole value of a `FOR` loop is that you can read its header and know exactly which values it will visit. If the number of iterations depends on what happens inside the loop, use `WHILE` instead, so the reader is not misled.
+
+To go through the elements of a vector one by one, there is a `FOR EACH` loop. We will meet it together with vectors in [chapter 6](06_vectors_strings_and_structs.md).
 
 ### Loop Scope
 
-A loop is a block. The loop variable of a `FOR`, and every binding declared in a loop body, belong to that loop: they are not visible after `END FOR`, `END WHILE` or `END REPEAT`, so a later loop may reuse the same names. The `UNTIL` condition of a `REPEAT` is part of its block and can read the bindings of the body:
+The *scope* of a name is the part of the program where that name can be used. In Basic Next, a loop is a block, and a block has its own scope. The `FOR` counter, and every variable declared inside a loop body, exist only inside that loop. After `END FOR`, `END WHILE`, or `END REPEAT` they are gone.
+
+This is a good thing. It keeps temporary variables from leaking into the rest of the program, and it lets a later loop reuse the same short names, such as `i`. The `UNTIL` condition of a `REPEAT` counts as part of the loop, so it can still see the variables declared in the body:
 
 ```basic
 FUNCTION Start() AS VOID
@@ -197,28 +240,33 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-Reading a body binding after its loop is an error:
+Using a body variable after the loop is an error, because the name no longer exists:
 
 ```
 error[NAME_NOT_FOUND]: Undefined name: Name 'doubled' was not found in expression lookup.
 ```
 
-A name still cannot shadow one that is visible where it is declared: a `FOR i` nested inside another `FOR i`, or a `FOR i` after a `LET i` in the same block, is `DUPLICATE_NAME`.
+There is one more rule. A new name may not *shadow* (hide) a name that is still visible. A `FOR i` inside another `FOR i`, or a `FOR i` after a `LET i` in the same block, is a `DUPLICATE_NAME` error. Otherwise, inside the inner loop, `i` would mean one thing and outside it something else, and sooner or later someone would read the wrong one.
 
 ## Loop Control: `EXIT` and `CONTINUE`
 
-Basic Next requires explicit targets for loop jumps. Rather than bare `BREAK` or `CONTINUE`, statements must name the enclosing loop type:
+Sometimes you need to leave a loop early, or skip the rest of one iteration. Basic Next has two statements for this:
 
-* `EXIT FOR`, `EXIT WHILE`, and `EXIT REPEAT` terminate the loop immediately.
-* `CONTINUE FOR`, `CONTINUE WHILE`, and `CONTINUE REPEAT` skip to the next iteration.
+* `EXIT` leaves the loop immediately.
+* `CONTINUE` skips the rest of the current iteration and starts the next one.
 
-Using a loop control keyword that does not match the surrounding loop produces a compile-time error:
+Here comes the third rule. In C and its descendants these are called `break` and `continue`, and they apply to whatever loop happens to surround them. That is easy to get wrong in nested code, especially after someone moves a block during editing. In Basic Next you must name the kind of loop:
+
+* `EXIT FOR`, `EXIT WHILE`, `EXIT REPEAT`
+* `CONTINUE FOR`, `CONTINUE WHILE`, `CONTINUE REPEAT`
+
+If the name does not match a surrounding loop, the compiler tells you:
 
 ```
 error[INVALID_LOOP_CONTROL]: Invalid loop control: EXIT FOR requires an enclosing FOR loop
 ```
 
-`CONTINUE` at the beginning of a loop body filters out cases early and keeps the rest of the iteration unindented:
+A common use of `CONTINUE` is to throw out the cases you do not care about at the top of the loop. The rest of the body can then deal with the interesting cases without an extra level of indentation. This program adds up the even numbers from 1 to 10:
 
 ```basic
 FUNCTION Start() AS VOID
@@ -235,7 +283,7 @@ END FUNCTION
 
 ### Breaking Out of Nested Loops
 
-`EXIT` leaves only the innermost enclosing loop of the named kind. To leave two nested loops, the outer loop tests a flag set by the inner one:
+`EXIT` leaves only the *innermost* loop of the kind it names. So what do you do when you are two loops deep and want to leave both? The usual answer is a *flag*: a `BOOLEAN` variable that the inner loop sets and the outer loop checks.
 
 ```basic
 FUNCTION Start() AS VOID
@@ -257,11 +305,11 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-A search like this is often clearer as a function that returns as soon as it finds the answer; [chapter 5](05_functions.md) shows that form.
+This works, but it is a bit clumsy. A search like this is usually clearer as a function that simply returns as soon as it finds the answer. [Chapter 5](05_functions.md) shows how.
 
 ## Terminating Execution: `STOP`
 
-The `STOP` statement immediately terminates the program and returns an integer exit code (from `0` to `255`) to the operating system:
+Sometimes a program discovers that it cannot go on at all. A required configuration file is missing, for example, and there is nothing sensible left to do. The `STOP` statement ends the whole program immediately and hands an *exit code*, a number from 0 to 255, back to the operating system:
 
 ```basic
 FUNCTION Start() AS VOID
@@ -274,11 +322,15 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-The program prints `configuration missing` and exits with status `2`; `running` is never printed. For an ordinary exit status, `Start` can return one instead ([chapter 5](05_functions.md)); reserve `STOP` for conditions the program cannot recover from.
+This program prints `configuration missing` and exits with code 2. The line `running` is never reached.
+
+Exit codes are how a program tells the shell, a script, or another program whether it succeeded. By convention, 0 means success and anything else means some kind of failure. For a normal exit, it is better to return a code from `Start` ([chapter 5](05_functions.md)). Keep `STOP` for situations the program truly cannot recover from.
 
 ## Worked Example
 
-The following program applies the Collatz rule (halve an even number, triple an odd one and add one) to each start value from 1 to 10, counts the steps until the value reaches 1, gives up on a value that takes more than a fixed limit, and reports the start value with the longest run:
+Let us put everything together in one program. The *Collatz rule* is a famous puzzle: take a positive number; if it is even, halve it; if it is odd, triple it and add one. Repeat. Mathematicians believe that every starting number eventually reaches 1, but nobody has ever proved it.
+
+The program below tries each starting value from 1 to 10. For each one it counts how many steps it takes to reach 1. As a safety measure, it gives up on any value that takes more than 100 steps. At the end it reports which starting value took the longest.
 
 ```basic
 FUNCTION Start() AS VOID
@@ -317,7 +369,13 @@ Running it with `bni run collatz.bn` prints:
 longest: 9 with 19 steps
 ```
 
-`value` and `steps` are declared inside the `FOR` body, so each start value begins with fresh bindings. `DIV` keeps the halving in integers; `/` would produce a `FLOAT`. The constant `STEP_LIMIT` names the safety bound instead of leaving a bare `100` in the condition.
+Look at how the pieces fit:
+
+* The outer `FOR` loop visits each starting value. We know in advance how many there are, so `FOR` is the right choice.
+* The inner `WHILE` loop applies the rule. We do *not* know how many steps it will take, so `WHILE` is the right choice here.
+* `value` and `steps` are declared inside the `FOR` body, so each starting value begins with fresh variables. There is no need to reset them by hand.
+* Halving uses `DIV`, not `/`. Remember from [chapter 3](03_operators_and_conversions.md) that `/` always produces a `FLOAT`, and we want to stay with integers.
+* The limit has a name, `STEP_LIMIT`, instead of a bare `100` hidden in a condition. A reader immediately knows what the number is for, and changing it means changing one line.
 
 ## Diagnostics Introduced in This Chapter
 
@@ -331,9 +389,15 @@ longest: 9 with 19 steps
 
 ## Summary
 
-Control flow in Basic Next is explicit in three ways. Every condition is a `BOOLEAN` expression, so the threshold a program tests is always written down. Every block, conditional or loop, closes with an `END` that names it. And every jump out of a loop names the kind of loop it leaves. Within those rules the familiar forms are available: the block and single-line `IF`, the `WHILE` loop that tests before each iteration, the `REPEAT ... UNTIL` loop that tests after it, and the counted `FOR` that declares its own variable. A loop is a scope, so its bindings disappear at its `END`, and `STOP` ends the whole program with an exit code.
+* Structured programming builds every program from sequence, selection, and iteration. Basic Next has no `GOTO`.
+* Every condition must be a `BOOLEAN`. There is no truthiness, so the test is always written down.
+* `IF ... ELSE IF ... ELSE ... END IF` chooses between alternatives. The first true condition wins. The single-line `IF` is for one simple statement.
+* `WHILE` tests before each iteration, `REPEAT ... UNTIL` tests after, and `FOR` counts through a fixed range.
+* A loop is a scope: its variables disappear at its `END`.
+* `EXIT` and `CONTINUE` must name the kind of loop they affect.
+* `STOP` ends the whole program with an exit code.
 
-The examples in this chapter all lived inside `Start`. The next chapter shows how to divide a program into functions, each with its own parameters and result.
+All the examples in this chapter lived inside `Start`. As programs grow, that stops working: one long function is as hard to read as spaghetti code. The next chapter shows how to split a program into *functions*, each with its own name, inputs, and result.
 
 ## References
 
