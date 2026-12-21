@@ -26,6 +26,12 @@ On top of that, Basic Next adds three rules of its own:
 
 These rules mean you can see the structure of a program from its words, without depending on indentation, and they turn several common mistakes into compile-time errors. We will look at each rule as we go.
 
+> **Design note: why `END IF` instead of braces or indentation?**
+>
+> C-style languages close blocks with `}`. Python closes them by reducing indentation. Both work, but both have a weakness. A lone `}` does not say what it closes, so in deeply nested code you end up counting braces, or adding comments like `} // end while`. Indentation is invisible: a tab that should have been spaces, or a line pasted at the wrong depth, silently changes the meaning of the program.
+>
+> `END IF`, `END WHILE`, and `END FOR` say what they close. The compiler checks that they match, so a missing or mismatched `END` is reported at the exact block where it happens, instead of somewhere far below. The cost is a few extra characters per block. Basic Next considers that a good trade, because code is read many more times than it is written. As the language's philosophy puts it, source code is communication between people, not only instructions to a machine.
+
 ## Conditions Are Boolean
 
 A *condition* is an expression that decides which way the program goes. In Basic Next, a condition must have the type `BOOLEAN`: it must be `TRUE` or `FALSE`, and nothing else.
@@ -260,6 +266,9 @@ Here comes the third rule. In C and its descendants these are called `break` and
 * `EXIT FOR`, `EXIT WHILE`, `EXIT REPEAT`
 * `CONTINUE FOR`, `CONTINUE WHILE`, `CONTINUE REPEAT`
 
+
+Naming the loop costs one word. In return, the statement says where control goes next, and if someone later wraps the code in a different kind of loop, the compiler notices instead of letting the jump silently change its target.
+
 If the name does not match a surrounding loop, the compiler tells you:
 
 ```
@@ -306,6 +315,10 @@ END FUNCTION
 ```
 
 This works, but it is a bit clumsy. A search like this is usually clearer as a function that simply returns as soon as it finds the answer. [Chapter 5](05_functions.md) shows how.
+
+> **Design note: why no labelled `EXIT`?**
+>
+> Some languages, such as Java, let you put a label on a loop and write `break outer;` to leave several loops at once. Basic Next does not. Labels are a step back toward `GOTO`: the jump target is a name somewhere else in the code, and the reader must go and find it. More importantly, the need usually disappears when the nested loops move into their own function, where `RETURN` leaves all of them at once and the function name explains what the loops were doing. The language prefers to keep the core small and let that better structure be the natural solution.
 
 ## Terminating Execution: `STOP`
 

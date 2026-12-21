@@ -21,6 +21,12 @@ A few words describe the parts of a function:
 
 Basic Next asks you to write the complete signature for every function. As a result, a caller never has to read the body to find out how to call a function or what it gives back.
 
+> **Design note: why not infer the types?**
+>
+> Many modern languages can work out a function's result type from its body, so you may leave it out. That saves typing for the writer, but it moves work to the reader. To learn what `Average` returns, the reader must now open the body and work it out, possibly following several other functions along the way.
+>
+> Basic Next takes the reader's side. One of its principles is *explicit contracts*: types and boundaries should never surprise anyone. A signature is a contract between the function and everyone who calls it. Writing it down in full means the contract is visible at a glance, the compiler can check both sides of it, and changing the body cannot quietly change the contract.
+
 ## Function Declarations
 
 A function starts with `FUNCTION`, then its name, its list of parameters in parentheses, `AS`, and the type of its result. It ends with `END FUNCTION`. Each parameter is written just like a variable: a name, `AS`, and a type.
@@ -100,6 +106,10 @@ error[TYPE_MISMATCH]: Type mismatch: Expected mutable binding, but found paramet
 ```
 
 Why this rule? Consider a long function with a parameter called `limit`. Halfway down you see `IF count > limit`. With this rule you know, without reading anything else, that `limit` still holds exactly what the caller passed in. In languages without the rule, you would have to scan every line above to make sure nobody changed it. The rule also matters for objects and memory, as [chapter 10](10_memory.md) explains.
+
+> **Design note: constant parameters and *local reasoning***
+>
+> The idea behind this rule appears again and again in Basic Next. It is called *local reasoning*: you should be able to understand a piece of code by reading that piece, without hunting through the rest of the program. A parameter that may be reassigned breaks local reasoning, because its meaning at line 40 depends on everything between line 1 and line 39. A constant parameter keeps it: its meaning is fixed at the first line and stays fixed. Declaring a separate local for the changing value costs one line and gives the changing value its own, honest name.
 
 ## Guard Clauses Instead of Nesting
 
@@ -255,6 +265,12 @@ END FUNCTION
 Notice that we write `Double`, not `Double()`. With the parentheses, we would be *calling* the function and passing its result. Without them, we are passing the function itself.
 
 There is one important limit. Only functions declared at the top level of a file can be used as values (plus the `STATIC` methods of classes, which we will meet in [chapter 9](09_classes_and_interfaces.md)). Basic Next has no *lambdas* (functions written inline, without a name) and no *closures* (functions that remember local variables from the place where they were created). A function value is always just a reference to a named function, and it carries no hidden state.
+
+> **Design note: why no closures?**
+>
+> Closures are powerful, and many languages have them. They also bring hidden costs. A closure keeps the local variables it captured alive after their function has returned, so the language needs a rule for how long those variables live and who is allowed to change them. That is invisible state: two calls of the "same" function value can behave differently because of something captured long ago, somewhere else.
+>
+> Basic Next has a precise, explicit memory model ([chapter 10](10_memory.md)), and closures would cut a hole in it. They would also complicate concurrency: when a task runs in the background ([chapter 15](15_concurrency.md)), its target must be a named function, so it cannot secretly share captured variables with the code that started it. So the language keeps function values simple: a function value is a name, nothing more. When you do need behaviour that carries state, the language gives you a visible way to do it: an object, whose fields are declared and whose lifetime follows the normal rules ([chapter 9](09_classes_and_interfaces.md)).
 
 ## Diagnostics Introduced in This Chapter
 

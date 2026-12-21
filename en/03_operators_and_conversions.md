@@ -86,6 +86,12 @@ error[TYPE_MISMATCH]: Type mismatch: Expected operands accepted by Star, but fou
 
 If the nearest float is really what you want, say so with `9007199254740993 AS FLOAT`. The rounding is then visible to anyone who reads the code.
 
+> **Design note: why not just widen integers automatically?**
+>
+> Most languages let you mix an `INTEGER` and a `FLOAT` and quietly widen the integer. It looks harmless, because a 32-bit integer always fits in a `FLOAT`. The trouble is that the rule never stays that simple. A 64-bit integer does *not* always fit in a `FLOAT`, so the language now needs a second rule. Then come unsigned types, then 32-bit floats, and soon the reader needs a table of promotion rules to know what a line of code means. C has such a table, and few C programmers can recite it.
+>
+> Basic Next chooses one rule with no exceptions, *operands have the same type*, plus one narrow, safe exception for literals. One of the language's design principles is *low cognitive load*: the reader should be able to understand a line by looking at that line. A rule you can state in one sentence passes that test. A table of promotions does not.
+
 ### Arithmetic
 
 The basic arithmetic operators are `+`, `-`, `*`, and `**`. The last one raises a number to a power: `2 ** 3` is 2³, which is 8.
@@ -189,6 +195,12 @@ END FUNCTION
 Why would you ever want this? Bitwise operations are common in low-level work: reading hardware registers, packing several yes/no flags into one number, working with network protocols and file formats. You may not need them often, but when you do, nothing else will do.
 
 Is it confusing that one word means two things? Less than you might expect. Because operands cannot be mixed, the compiler always knows which meaning applies, and so does the reader: `a AND b` with integers is bitwise, with booleans it is logical, and there is no third case.
+
+> **Design note: why words instead of `&&` and `&`?**
+>
+> C uses `&&` for logical "and" and `&` for bitwise "and". Mixing them up is a classic bug, and because C treats integers as booleans, the compiler cannot catch it: `if (flags & MASK)` and `if (flags && MASK)` both compile, and they mean different things.
+>
+> Basic Next can use one word for both jobs precisely because it has no truthiness and no mixing of types. The type of the operands already tells you which operation you get, so a second symbol would add something to learn without preventing any mistake. This follows another design principle: *reserved words cover only fundamental concepts*. Every keyword you do not need is one less thing to remember.
 
 A word of advice about long conditions. When a condition grows so long that you have to stop and count parentheses, it has become a puzzle, and puzzles hide bugs. You have two remedies. You can add parentheses to make the grouping obvious. Or, usually better, you can move the condition into a small function that returns a `BOOLEAN` and give it a good name, such as `IsEligibleForDiscount` ([chapter 5](05_functions.md)). The name explains the rule, and the function can be tested on its own.
 
@@ -307,6 +319,12 @@ END FUNCTION
 Notice the parentheses around `count AS STRING`. They make it clear where the conversion ends, and they keep the line easy to read.
 
 This conversion never fails. A float is written with the shortest text that reads back as exactly the same value, and it always includes a decimal point, as in `2.0`. The special values appear as `NAN`, `INF`, and `-INF`. There are no options for width, number of decimal places, or local style (such as a comma instead of a point). `AS STRING` *converts*; it does not *format*. Formatting is a separate job, handled by the standard library.
+
+> **Design note: why is formatting not built in?**
+>
+> Formatting numbers sounds simple until you try it. How many decimal places? Padding with spaces or zeros? A comma or a point as the decimal separator? Thousands separators? Scientific notation? Every answer depends on the program and on the country of its user. A language that builds this into its core either picks one answer for everyone or grows a small formatting language of its own, as C's `printf` did.
+>
+> Basic Next keeps the core small. `AS STRING` does the one job that has a single correct answer: write the number so that it reads back exactly. Everything that depends on taste or locale lives in modules, where it can be replaced or improved without changing the language.
 
 `AS STRING` accepts only numbers and `BOOLEAN`. Giving it a `STRING`, `NULL`, or a value that might be one of several types, such as `INTEGER OR Error`, is a `TYPE_MISMATCH`. You must first find out which kind of value you actually have, which [chapter 7](07_alternatives_and_errors.md) explains.
 
