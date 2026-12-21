@@ -2,17 +2,36 @@
 
 [← Previous: The Standard Library](11_standard_library.md) · [Contents](toc.md)
 
-A program reaches the operating system only through `HOST`, the one built-in interface of the language. Each part of the system — arguments, the clock, the console, random numbers, files, processes, the environment, the network — is a separate *capability*. This chapter covers the small capabilities; files ([chapter 13](13_files.md)) and the network ([chapter 14](14_networking.md)) have chapters of their own.
+The standard library is written in Basic Next. But some things cannot be written in any programming language alone: reading the clock, printing in colour, starting another program, opening a file. These are services of the *operating system*, and a program can only get them by asking.
+
+In Basic Next, there is exactly one way to ask: `HOST`, the language's single built-in doorway to the operating system. Each service, such as arguments, the clock, the console, random numbers, files, other programs, the environment, or the network, is a separate *capability* of `HOST`. This chapter covers the small capabilities. Files ([chapter 13](13_files.md)) and the network ([chapter 14](14_networking.md)) get chapters of their own.
 
 ## Programs, Processes, and the Operating System
 
-A running program is a *process*: an instance of the program that the operating system has loaded, given memory, and scheduled to run. Everything a process can do beyond computing — read a file, open a network connection, learn the time, start another program — it does by asking the operating system, which decides whether to grant the request. The operating system also hands every process a small amount of information when it starts: the *command-line arguments* typed after the program's name, and the *environment*, a set of named text variables such as `PATH` or `HOME` inherited from the process that started it. When the process ends, it returns an *exit status*, a small integer by which it tells its parent whether it succeeded; by convention `0` means success.
+When you run a program, the operating system loads it into memory, gives it resources, and lets it run. A running program is called a *process*. If you start the same program twice, you get two processes, each with its own memory.
 
-Access to the operating system is also a question of security. The *principle of least privilege* holds that every part of a system should operate with the smallest set of rights its task requires, so that an error or an attack can do no more damage than that task allows (Saltzer and Schroeder, 1975). One way to apply the principle is through *capabilities*: a capability is a reference that both designates a resource and conveys the right to use it, so that a program can affect only what it holds a capability for (Dennis and Van Horn, 1966). Basic Next organizes its access to the operating system in this spirit. Each kind of access is a separate capability of `HOST`, always written with its full name, `HOST.FileSystem` or `HOST.Net`, or through an alias that an `IMPORT` gives it. Because every use names the capability, the toolchain knows which capabilities a program uses, and the host can refuse one that its execution policy does not allow before the program starts.
+A process on its own can only compute. Everything else, such as reading a file, opening a network connection, learning the time, or starting another program, it does by asking the operating system, which decides whether to grant the request.
+
+The operating system also gives every process a little information when it starts:
+
+* the **command-line arguments**, the words typed after the program's name;
+* the **environment**, a set of named text variables, such as `PATH` or `HOME`, inherited from the process that started it.
+
+When the process ends, it hands back an **exit status**, a small number that tells its parent whether it succeeded. By convention, 0 means success.
+
+### Least Privilege and Capabilities
+
+Access to the operating system is also a matter of security. A program that can read files can read *your* files. A program that can open network connections can send them somewhere.
+
+In 1975, Jerome Saltzer and Michael Schroeder wrote down a set of design principles for secure systems that are still taught today. One of them is the *principle of least privilege*: every part of a system should have only the rights it needs for its job, and no more (Saltzer and Schroeder, 1975). Then, if something goes wrong, through a bug or an attack, the damage is limited to what that job could do anyway.
+
+One way to apply this principle is with *capabilities*, an idea that goes back to Dennis and Van Horn (1966). A capability is like a key: it both identifies a resource and gives you the right to use it. A program can only touch what it holds a key for.
+
+Basic Next organizes its access to the operating system in this spirit. Each kind of access is a separate capability of `HOST`, always written by name: `HOST.FileSystem`, `HOST.Net`, and so on. Because every use names its capability, the toolchain knows exactly which capabilities a program uses, just by reading it. A host running under a strict security policy can refuse a capability *before the program even starts*.
 
 ## Capabilities
 
-A program reaches the operating system only through `HOST`. Every capability can be written in full, with no import:
+Every capability can be written out in full, with no import at all:
 
 ```basic
 FUNCTION Start() AS VOID
@@ -25,11 +44,13 @@ END FUNCTION
 Positive: TRUE
 ```
 
-An import gives a capability a short name: after `IMPORT HOST.Clock AS Clock`, `Clock.Now()` and `HOST.Clock.Now()` are the same call. The import only names the capability. Removing it and writing `HOST.Clock.` for every `Clock.` does not change what the program does. Most examples in this book import the capabilities they use, so that the first lines of a file list them.
+An import just gives a capability a shorter name. After `IMPORT HOST.Clock AS Clock`, `Clock.Now()` and `HOST.Clock.Now()` are exactly the same call. Most examples in this book import the capabilities they use, so the first lines of each file show at a glance what it is able to touch.
 
-What decides whether a program may run is the *use* of a capability, not its import. A capability is used when the program names it, through `HOST.` or through an alias; an import that nothing names is not a use. The capabilities a program uses are the ones its host must provide and its execution policy governs, and the ones `bnc` links into the executable. A restricted host refuses a used capability before `Start` runs (`HOST_CAPABILITY_UNAVAILABLE`).
+What counts is the *use* of a capability, not its import. A capability is used when the program names it, either as `HOST.Clock` or through an alias. An import that nothing ever uses does not count. The capabilities a program uses are the ones its host must provide, the ones its security policy controls, and the ones `bnc` links into the executable. A restricted host refuses a capability before `Start` runs, with `HOST_CAPABILITY_UNAVAILABLE`.
 
-Most operations can fail, so they return `T OR Error`. The examples below test `IS Error` and use the value in the `ELSE` branch, where it has been narrowed to `T`.
+The outside world is unreliable, so most host operations can fail, and return `T OR Error`. The examples below test `IS Error` first and then use the narrowed value, just as in [chapter 7](07_alternatives_and_errors.md).
+
+Here is the full list of capabilities:
 
 | Capability | Usual alias | Use it for |
 | --- | --- | --- |
@@ -45,13 +66,21 @@ Most operations can fail, so they return `T OR Error`. The examples below test `
 | `HOST.NativeHandle` | `IMPORT HOST.NativeHandle AS NativeHandle` | base class for opaque native handle types in native library modules ([chapter 18](18_native_libraries.md)) |
 | `HOST.Net` | `IMPORT HOST.Net AS Net` | addresses, name resolution, TCP, UDP, ping ([chapter 14](14_networking.md)) |
 
-`HOST.Args` and the reads of `HOST.Env` describe how the process was started, so they are read in one place: the body of `FUNCTION Start`. Reading them in any other function, in the same module or another, is the static error `HOST_START_SCOPE`. `Start` reads the values and passes them on as parameters, which keeps every other function independent of how the program was launched and easy to test with values of its own.
+### Arguments and Environment Are Read Only in `Start`
 
-The normative contracts are in the language specification: [`host.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/host.md), [`console.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/console.md), [`host-exec.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/host-exec.md), and [`host-net.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/host-net.md), and [`host-env.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/host-env.md).
+`HOST.Args` and the reads of `HOST.Env` describe *how the process was started*. Basic Next allows them to be read in one place only: the body of `FUNCTION Start`. Reading them in any other function, in the same module or another, is the compile-time error `HOST_START_SCOPE`. `Start` reads the values and passes them to other functions as ordinary parameters.
+
+> **Design note: why only in `Start`?**
+>
+> Imagine a function deep inside a program that quietly reads `HOST.Args[2]` to decide what to do. To understand that function, you need to know how the program was launched. To test it, you have to launch the whole program with the right command line. And if someone changes the order of the arguments, a function in a completely different file breaks.
+>
+> Requiring these reads in `Start` turns hidden inputs into visible ones. Every other function receives what it needs as parameters, so its signature tells the whole story, and you can test it simply by calling it with values of your own. Experienced programmers call this style *dependency injection*, and they usually have to impose it by discipline. Basic Next makes it the rule.
+
+The precise contracts are in the language specification: [`host.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/host.md), [`console.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/console.md), [`host-exec.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/host-exec.md), [`host-net.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/host-net.md), and [`host-env.md`](https://github.com/cquintella/BasicNext/blob/v0.7.6/language/0.7/host-env.md).
 
 ### `HOST.Args`
 
-`HOST.Args` holds the command-line arguments. Only the body of `FUNCTION Start` may read it. `HOST.Args[0]` is the absolute path of the program; the arguments given after `--` follow it. `LEN(HOST.Args)` counts them all, including entry `0`.
+`HOST.Args` holds the command-line arguments, and only the body of `FUNCTION Start` may read it. `HOST.Args[0]` is the full path of the program itself; the arguments you type after `--` follow it. `LEN(HOST.Args)` counts them all, including entry 0.
 
 ```basic
 FUNCTION Start() AS INTEGER
@@ -74,7 +103,7 @@ Hello, Ana!
 Hello, Bia!
 ```
 
-Returning an `INTEGER` from `Start` sets the exit status, so the usage case exits with `2`.
+Since `Start` returns an `INTEGER`, the usage case exits with status 2, telling the shell that something went wrong.
 
 A helper function may not read the arguments itself:
 
@@ -99,11 +128,16 @@ error[HOST_START_SCOPE]: HOST read outside Start: HOST.Args and the HOST.Env rea
   = help: read the value in Start and pass it on as a parameter
 ```
 
-The correction follows the `help` line: `Start` reads the argument and passes it to `Greeting(name AS STRING)` as a parameter.
+Read the `help` line: it tells you exactly what to do. `Start` should read the argument and pass it to `Greeting(name AS STRING)`. This is a good example of another Basic Next principle: *compilers are lovely teachers*. An error message should not only stop you, it should show you the better way.
 
 ### `HOST.Clock`
 
-`Clock.Now()` returns a `TIMESTAMP`: milliseconds since 1970-01-01T00:00:00Z. `Clock.Timer()` returns nanoseconds from an unspecified origin as an `INT64` that never decreases. Use `Now` for calendar time and `Timer` for measuring a duration; a `Timer` value is not a date.
+The clock gives you two different kinds of time, for two different jobs.
+
+* `Clock.Now()` returns a `TIMESTAMP`: milliseconds since 1970-01-01T00:00:00Z. Use it when you need to know *what time it is*.
+* `Clock.Timer()` returns nanoseconds, as an `INT64`, from some unspecified starting point. It never goes backwards. Use it to measure *how long something took*.
+
+Why two? Because the wall clock can jump. The computer may adjust it to match an internet time server, or a user may change it by hand. If you measure a duration with `Now` and the clock jumps backwards in the middle, you get a negative time. `Timer` is guaranteed never to decrease, so differences between two `Timer` values are always sensible. A `Timer` value on its own, however, means nothing: it is not a date.
 
 ```basic
 IMPORT HOST.Clock AS Clock
@@ -131,7 +165,7 @@ Elapsed (ns) > 0: TRUE
 
 ### `HOST.NumProcs`
 
-`HOST.NumProcs()` returns the number of logical processors available to the process, respecting container limits where the host reports them. It is the right input for choosing how many workers to start. It returns `INTEGER OR Error`, so a program keeps a fallback:
+`HOST.NumProcs()` returns the number of logical processors available to the process. Inside a container that limits the number of processors, it respects that limit when the host reports it. It is the right number to use when deciding how many workers to start ([chapter 15](15_concurrency.md)). It returns `INTEGER OR Error`, so a careful program keeps a fallback:
 
 ```basic
 FUNCTION Start() AS VOID
@@ -148,7 +182,16 @@ END FUNCTION
 
 ### `HOST.Console`
 
-`PRINT`, `EPRINT`, and `INPUT()` are statements of the language and name no capability. A process has two output streams. *Standard output* carries the program's results; *standard error* carries messages about the run, such as warnings, errors, and usage text, so that they still reach the user when the results are redirected to a file or a pipe (Kernighan and Pike, 1984). `PRINT` writes to standard output; `EPRINT` renders its values exactly as `PRINT` does and writes them to standard error:
+#### Standard Output and Standard Error
+
+`PRINT`, `EPRINT`, and `INPUT()` are part of the language itself and need no capability. But to use them well, you need to know that every process has *two* output streams.
+
+* **Standard output** carries the program's *results*.
+* **Standard error** carries messages *about the run*: warnings, errors, and usage text.
+
+Why two? Because results are often redirected to a file or piped into another program, as in `myprog > results.txt`. If error messages went to the same place, they would be mixed into the results, and the user would never see them. With a separate stream, the messages still reach the screen while the results go to the file. This convention comes from Unix (Kernighan and Pike, 1984) and is now used almost everywhere.
+
+`PRINT` writes to standard output. `EPRINT` formats its values exactly the same way, but writes them to standard error:
 
 ```basic
 FUNCTION Start() AS VOID
@@ -158,7 +201,7 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-In a terminal, where both streams appear together, the lines keep the order of the program:
+In a terminal, where both streams appear together, the lines come out in the order the program wrote them:
 
 ```
 step 1
@@ -166,11 +209,11 @@ warning: 42 items skipped
 step 2
 ```
 
-Redirecting standard error away (`2>/dev/null`) leaves `step 1` and `step 2`; redirecting standard output away (`>/dev/null`) leaves only the warning.
+If you redirect standard error away (`2>/dev/null`), you see only `step 1` and `step 2`. If you redirect standard output away (`>/dev/null`), you see only the warning.
 
-The order holds because of how the two streams are written. `PRINT` output is *buffered*: it is collected in memory and handed to the operating system in larger pieces, which is much cheaper than one system call per line. `EPRINT` output is not buffered, and before `EPRINT` writes, everything `PRINT` has buffered is written out first. A message on standard error therefore never overtakes the results printed before it. This is why the `HOST.Args` example uses `EPRINT` for its usage message.
+The order is preserved because of how the two streams are written. `PRINT` output is *buffered*: it is collected in memory and handed to the operating system in larger chunks, because one system call per line would be slow. `EPRINT` output is not buffered, and before `EPRINT` writes anything, it first flushes out everything `PRINT` has collected. So a message on standard error can never overtake the results printed before it. That is why the `HOST.Args` example uses `EPRINT` for its usage message.
 
-Where `EPRINT` text goes depends on the host that runs the program:
+Where `EPRINT` text ends up depends on what is running the program:
 
 | Host | `EPRINT` text goes to |
 | --- | --- |
@@ -180,9 +223,11 @@ Where `EPRINT` text goes depends on the host that runs the program:
 | `bni dap` (the debugger) | an `output` event of category `stderr` ([chapter 16](16_debugging_and_profiling.md)) |
 | Jupyter kernel | a `stderr` stream message |
 
-A session turn (in `bnr`, `bni eval --session`, or a Jupyter cell) holds what it prints until the turn ends. Each of the two fields keeps at most the turn's last 256 KiB: when a turn prints more, the oldest lines are dropped first, and the field begins with one line that says how many bytes were dropped. Output written by a task follows the same bound ([chapter 15](15_concurrency.md)). A program run by `bni run` or built by `bnc` writes its own `PRINT` and `EPRINT` output directly, with no such bound.
+In an interactive session (in `bnr`, `bni eval --session`, or a Jupyter cell), each turn holds what it prints until the turn ends. Each of the two streams keeps at most the last 256 KiB of a turn. If a turn prints more, the oldest lines are dropped first, and the output begins with a line saying how many bytes were dropped. Output written by a task follows the same limit ([chapter 15](15_concurrency.md)). A program run with `bni run` or built with `bnc` writes its output directly, with no such limit.
 
-`HOST.Console` adds screen control, colour output, cursor visibility, buffered frame flushes, and cell read-back:
+#### Screen Control
+
+`HOST.Console` adds what `PRINT` cannot do: clearing the screen, writing at a position, colours, hiding the cursor, drawing a whole frame at once, and reading back what is on the screen. With these you can build text-mode games, dashboards, and progress displays.
 
 | Method | Needs a terminal (TTY) |
 | --- | --- |
@@ -222,21 +267,30 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-In an 80×24 true-colour terminal this clears the screen with a navy background, centres `Basic Next` in gold on row 1 (column `(80 - 10) DIV 2 + 1 = 36`), flushes the frame at once, reads back `"B"` from `(36, 1)`, restores the cursor, and prints `80 x 24 colors: 16777216 first: B`. When standard output is redirected to a file or a pipe, `HideCursor`, `ShowCursor`, `Cls`, `SetForeground`, `Flush`, and `Beep` still run, but the first call to `NumCols`, `NumRows`, `NumColors`, `PrintAt`, or `ReadAt` stops the program:
+In an 80×24 terminal with full colour, this program clears the screen to navy, centres `Basic Next` in gold on row 1 (at column `(80 - 10) DIV 2 + 1 = 36`), shows the frame, reads back `"B"` from cell (36, 1), brings back the cursor, and prints `80 x 24 colors: 16777216 first: B`.
+
+What if standard output is not a terminal, because it has been redirected to a file or a pipe? Then there is no screen, no window size, and no position. `HideCursor`, `ShowCursor`, `Cls`, `SetForeground`, `Flush`, and `Beep` still run (their output simply goes to the file), but the first call to `NumCols`, `NumRows`, `NumColors`, `PrintAt`, or `ReadAt` stops the program:
 
 ```
 error[HOST_CAPABILITY_UNAVAILABLE]: window size requires a TTY
 ```
 
-`PrintAt` does not wrap or clip: a position outside the window, or text that would run past the right edge, is `INDEX_OUT_OF_BOUNDS`. `ReadAt` applies the same 1-based coordinate check and returns the character last written by `PrintAt` at `(column, row)` from the process's in-memory shadow buffer (or `" "` if the cell has not been written since the last `Cls`). `PrintAt` and `ReadAt` coordinates are one-based terminal cells, in contrast to the zero-based indices used for strings and vectors; the two conventions are deliberate and not interchangeable.
+Some details worth knowing:
 
-Colours are 24-bit sRGB `UINT32` values encoded as `0x00RRGGBB`, matching the constants in `BNPallet` ([chapter 11](11_standard_library.md#bnpallet)). Any value above `0x00FFFFFF` stops the program with `OUT_OF_RANGE`. When `NumColors()` is less than `16777216`, the runtime quantizes colours automatically to 256-colour or 16-colour ANSI sequences, or omits colour sequences when `NumColors()` is `0` (for example when `NO_COLOR` is set). Buffered `HOST.Console` output flushes when `Flush()` is called, automatically if the buffer reaches 64 KiB, and before `PRINT`, `EPRINT`, `INPUT()`, or `Beep()`. On exit or runtime stop, the runtime flushes pending output and restores cursor visibility and default terminal attributes if they were changed.
+* **No wrapping or clipping.** `PrintAt` at a position outside the window, or with text that would run past the right edge, is `INDEX_OUT_OF_BOUNDS`. Silently cutting the text would hide a bug in your layout.
+* **`ReadAt` reads a memory copy.** Terminals cannot be asked what they display, so the runtime keeps a *shadow buffer*: an in-memory copy of everything `PrintAt` has written. `ReadAt` returns the character from that copy, or `" "` if the cell has not been written since the last `Cls`.
+* **Screen positions start at 1.** Columns and rows count from 1, as terminals do, while string and vector indexes count from 0. The two conventions are deliberate and are not interchangeable: positions on a screen are cells you count, indexes are distances from a start.
+* **Colours are `UINT32` values** of the form `0x00RRGGBB`, the same as the constants in `BNPallet` ([chapter 11](11_standard_library.md#bnpallet)). Any value above `0x00FFFFFF` stops the program with `OUT_OF_RANGE`. If the terminal supports fewer than 16,777,216 colours, the runtime picks the nearest of its 256 or 16 colours automatically. If it supports none (for example, when the `NO_COLOR` environment variable is set), colour is simply left out.
+* **Output is drawn in frames.** Console output is collected in memory and written when you call `Flush()`, when the buffer reaches 64 KiB, or before any `PRINT`, `EPRINT`, `INPUT()`, or `Beep()`. Drawing a whole frame at once avoids flicker.
+* **Cleanup is automatic.** When the program ends, normally or not, the runtime flushes pending output and restores the cursor and the terminal's default colours.
 
 ### `HOST.Random`
 
-A *pseudorandom number generator* produces a sequence of numbers that appear random but are computed deterministically from an initial value, the *seed*. The same seed always yields the same sequence, which makes a simulation or a test reproducible. For the same reason such a generator is unsuitable wherever unpredictability is required, as in cryptography.
+Computers are deterministic machines: given the same input, they do the same thing. So how can they produce random numbers? Usually, they do not. A *pseudorandom number generator* produces a sequence of numbers that *look* random but are computed by a formula from a starting value called the *seed*. The same seed always gives the same sequence.
 
-`R.Random()` returns a `FLOAT` in `[0, 1)`. `R.Seed(n)` makes the following sequence deterministic, and the same seed gives the same sequence under `bni` and `bnc`. Without `Seed`, each run starts from a different state.
+That sounds like a weakness, and for security it is. But for simulations, games, and tests it is a great strength: a run can be repeated exactly, which makes bugs reproducible.
+
+`R.Random()` returns a `FLOAT` from 0 up to, but not including, 1. `R.Seed(n)` sets the seed, and the same seed gives the same sequence under both `bni` and `bnc`. Without `Seed`, each run starts from a different state.
 
 ```basic
 IMPORT HOST.Random AS R
@@ -258,13 +312,18 @@ END FUNCTION
 3 6 6
 ```
 
-`HOST.Random` is not suitable for keys, tokens, or passwords; use the `BNCrypto` module for anything security-related.
+Look at how `RollDie` works. `R.Random()` gives a number in [0, 1). Multiplying by 6 gives [0, 6). Converting to `INTEGER` cuts off the fraction, giving 0 to 5. Adding 1 gives a die roll from 1 to 6.
+
+Because its numbers are predictable to anyone who knows the seed, `HOST.Random` must never be used for keys, tokens, or passwords. For anything related to security, use the `BNCrypto` module ([Appendix K](appendix_k_bncrypto.md)).
 
 ### `HOST.Exec`
 
-`Exec.Run(program, args)` starts another program, waits for it, and returns an `Exec.Result` with `ReturnCode`, `Stdout`, and `Stderr`. The program is found through `PATH` or given as a path; no shell is involved, so there is no quoting or globbing, and each argument is passed exactly as written. The child's standard input is closed.
+`Exec.Run(program, args)` starts another program, waits for it to finish, and returns an `Exec.Result` with three fields: `ReturnCode`, `Stdout`, and `Stderr`. The program is found through the `PATH` environment variable, or given as a path. The child's standard input is closed.
 
-There are two kinds of outcome, and they are handled differently. A program that ran and exited with a non-zero code is still a `Result`: the program decides what the code means. An `Error` means the program could not be run at all, or the host refused, timed out (60 s by default), or captured more than 16 MiB on a stream.
+There are two kinds of outcome, and it is important to tell them apart:
+
+* **The program ran.** You get a `Result`, *even if the program reported failure* with a non-zero code. Only the program knows what its codes mean, so it is up to you to interpret them.
+* **The program could not be run at all.** It does not exist, the host refused, it took longer than the time limit (60 seconds by default), or it printed more than 16 MiB on one stream. Then you get an `Error`.
 
 ```basic
 IMPORT HOST.Exec AS Exec
@@ -302,13 +361,19 @@ ls /no/such/dir returned 1
 no-such-program could not run: No such file or directory (os error 2)
 ```
 
-The captured text includes the child's own final newline. `Run` takes the argument list as a vector of `STRING`s of any length; a wrapper such as `Report` builds it where it knows the arguments. Restricted execution policies deny `HOST.Exec` entirely.
+The three calls show the three cases: success, a program that ran and reported failure, and a program that could not run. The captured text includes the child's own final newline, which is why there is a blank line after `Darwin`. `Run` accepts a vector of `STRING` arguments of any length. Restricted security policies deny `HOST.Exec` entirely.
+
+> **Design note: why no shell?**
+>
+> Many languages run other programs through a *shell*, the command interpreter you type into. That means the whole command is one string, which the shell then splits into words, expands wildcards in, and interprets special characters in. Now suppose part of the command comes from a user, such as a file name. If the user types `report.txt; rm -rf ~`, the shell sees *two* commands, and runs both. This attack is called *shell injection*, and it has caused countless security breaches.
+>
+> `HOST.Exec` never uses a shell. Each argument is passed to the program exactly as written, as a separate item. A file name containing `;` or `*` is just a strange file name, nothing more. There is no quoting to get right, so there is no quoting to get wrong.
 
 ### `HOST.Env`
 
-`Env.Get(name)` and `Env.Has(name)` read environment variables of the running process. The surface is strictly read-only: no modifying or removing variables and no enumeration is provided. Like `HOST.Args`, the two reads are valid only in the body of `Start`; the import itself may appear in any module.
+`Env.Get(name)` and `Env.Has(name)` read the environment variables of the running process. The surface is strictly read-only: you cannot change or remove variables, and you cannot list them all. Like `HOST.Args`, these two reads are valid only in the body of `Start`, although the import itself may appear in any module.
 
-The `host_start.bn` example reads the name from `HOST.Args` and checks `HOST.Env.Has("BN_GREETING")` in `Start`. It reads the greeting through the alias `Env.Get`. The full name `HOST.Env.Get` makes the same call. If the variable is absent, the example writes a warning with `EPRINT` and sends the default greeting to standard output. [Complete example](https://github.com/cquintella/BasicNext/blob/v0.7.6/examples/host_start.bn).
+The `host_start.bn` example reads a name from `HOST.Args` and checks `HOST.Env.Has("BN_GREETING")` in `Start`. It reads the greeting through the alias `Env.Get`; the full name `HOST.Env.Get` makes the same call. If the variable is absent, the example writes a warning with `EPRINT` and sends a default greeting to standard output. [Complete example](https://github.com/cquintella/BasicNext/blob/v0.7.6/examples/host_start.bn).
 
 ```basic
 IMPORT HOST.Env AS Env
@@ -328,11 +393,16 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-Both calls return an alternative, because reading the environment is a host capability that can fail. `Has` yields `BOOLEAN OR Error`, and a condition accepts only `BOOLEAN`, so `IF Env.Has("USER") THEN` is rejected with `TYPE_MISMATCH`. Testing `IS Error` first and returning narrows `present` to `BOOLEAN` for the rest of the function, which is what lets the following `IF` typecheck.
+Both calls return an alternative, because reading the environment is a host service that can fail. Notice the consequence for `Has`. It returns `BOOLEAN OR Error`, and a condition must be a plain `BOOLEAN` ([chapter 4](04_control_flow.md)), so `IF Env.Has("USER") THEN` is rejected with `TYPE_MISMATCH`. Testing `IS Error` first, and returning, narrows `present` to `BOOLEAN` for the rest of the function. That is what allows the second `IF`.
 
-`Get` returns an `Error` with `Code = Env.NOT_SET` if the variable does not exist. If the variable name is empty, contains `=`, or contains NUL bytes, `Env.INVALID_NAME` is returned. If the environment variable contains invalid UTF-8 bytes, `Env.INVALID_UTF8` is returned. If restricted by policy (`host.env.mode = "deny"` in `bnconfig.toml`), `Env.POLICY_DENIED` is returned.
+`Get` returns an `Error` in these cases:
 
-These error codes are values, not reads, so any function may compare against them. `Start` reads the variable and a helper interprets the result:
+* `Env.NOT_SET`: the variable does not exist.
+* `Env.INVALID_NAME`: the name is empty, or contains `=` or a NUL byte.
+* `Env.INVALID_UTF8`: the variable's value is not valid UTF-8 text.
+* `Env.POLICY_DENIED`: the security policy forbids reading the environment (`host.env.mode = "deny"` in `bnconfig.toml`).
+
+These error codes are just constant *values*, not reads, so any function may compare against them. That gives a clean way to split the work: `Start` reads the variable, and a helper interprets the result:
 
 ```basic
 FUNCTION Describe(user AS STRING OR Error) AS STRING
@@ -350,17 +420,13 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-With `USER` set to `ana`, the program prints `Current user: ana`; without it, `USER is not set`. Moving the `Env.Get` call into `Describe` would be `HOST_START_SCOPE`.
+With `USER` set to `ana`, the program prints `Current user: ana`; without it, `USER is not set`. Moving the `Env.Get` call into `Describe` would be a `HOST_START_SCOPE` error. And notice the benefit: `Describe` can now be tested with any value you like, without touching the real environment.
 
 ### `HOST.Config`
 
-A configuration registry stores named values that an operator can provide
-when a program starts. Basic Next reads strings from the `[registry]`
-table of the selected HOST configuration file.
+Programs often need settings that an operator, not the programmer, decides: a project name, a server address, a feature switch. A *configuration registry* stores such named values outside the program. In Basic Next, they are strings in the `[registry]` table of the HOST configuration file.
 
-Put the following in `bnconfig.toml` in the working directory. To select a
-different file, export `BN_HOST_CONFIG` with its path before running the
-program.
+Put the following in `bnconfig.toml` in the working directory. (To use a different file, set the environment variable `BN_HOST_CONFIG` to its path before running the program.)
 
 ```toml
 [registry]
@@ -380,13 +446,9 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-The program prints `Basic Next`. The dot is part of the key
-`project.name`, so the TOML key is quoted. Keys are case-sensitive and
-values are strings, including the empty string.
+The program prints `Basic Next`. The dot is part of the key `project.name`, which is why the key is in quotes in the TOML file. Keys are case-sensitive, and values are always strings, possibly empty.
 
-Use `Set` to store a string in the registry. Export `BN_HOST_CONFIG`
-with the explicit path, and add this table to that configuration file.
-The host's filesystem policy must permit the write.
+Writing to the registry is more sensitive than reading, so it must be switched on explicitly. To use `Set`, set `BN_HOST_CONFIG` to the explicit path of the file and add this table to it. The host's file-system policy must also permit the write.
 
 ```toml
 [host.registry]
@@ -406,11 +468,9 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-A successful `Set` preserves the HOST settings, comments, and updates to
-other keys, even when processes write at the same time. Running the first
-example again with the same file prints `Basic Next CLI`. If the selected
-path is a symbolic link, `Set` updates its resolved target when the
-filesystem policy allows the write. The link stays in place.
+Notice the type `VOID OR Error`. `Set` has no result to give back when it succeeds, but it can still fail, and the type says exactly that.
+
+A successful `Set` keeps the rest of the file intact: other settings, comments, and other keys, even when several processes write at the same time. Running the first example again now prints `Basic Next CLI`. If the configuration path is a symbolic link, `Set` updates the file it points to (when the policy allows), and the link itself stays in place.
 
 | Error code | When it is returned |
 | --- | --- |
@@ -421,7 +481,7 @@ filesystem policy allows the write. The link stays in place.
 
 ### Interpreter and Compiler Support
 
-Both `bni` and `bnc` support the capabilities shown in this chapter. In both, `R.Random()` works with or without an earlier `R.Seed` call.
+Both `bni` and `bnc` support every capability in this chapter. In both, `R.Random()` works with or without an earlier `R.Seed`.
 
 ## Diagnostics Introduced in This Chapter
 
@@ -436,9 +496,17 @@ Both `bni` and `bnc` support the capabilities shown in this chapter. In both, `R
 
 ## Summary
 
-`HOST` is the only path from a Basic Next program to the operating system. Every capability is named where it is used, as `HOST.<capability>` or through the alias an `IMPORT` gives it, and the capabilities a program uses are the ones its host must provide and may refuse. The command line and the environment are read only in `Start`, which passes the values on. `PRINT` writes results to standard output and `EPRINT` writes messages to standard error, in program order. Host operations that can fail return `T OR Error`, and the program tests `IS Error` before using the value. The capabilities of this chapter supply the command line (`HOST.Args`), the time (`HOST.Clock`), the processor count (`HOST.NumProcs`), screen control (`HOST.Console`), reproducible pseudorandom numbers (`HOST.Random`), other programs (`HOST.Exec`), the environment (`HOST.Env`), and the configuration registry (`HOST.Config`).
+* `HOST` is the only path from a Basic Next program to the operating system. Each service is a separate **capability**, named wherever it is used, so the toolchain and the host always know what a program can touch. This follows the **principle of least privilege**.
+* Host operations that can fail return `T OR Error`.
+* Command-line arguments and environment variables are read **only in `Start`**, which passes them on as parameters. This keeps every other function testable.
+* `PRINT` writes results to **standard output**; `EPRINT` writes messages to **standard error**. They stay in program order.
+* `HOST.Clock` gives wall-clock time (`Now`) and a steady timer for durations (`Timer`).
+* `HOST.Console` controls the screen, colours, and cursor; it needs a real terminal for positions and sizes.
+* `HOST.Random` gives *reproducible* pseudorandom numbers. Never use it for security.
+* `HOST.Exec` runs other programs **without a shell**, so arguments cannot be misinterpreted.
+* `HOST.Env` reads environment variables; `HOST.Config` reads and writes a configuration registry.
 
-The next chapter covers the capability most programs need sooner or later: files.
+The next chapter covers the capability that almost every program needs sooner or later: files.
 
 ## References
 
