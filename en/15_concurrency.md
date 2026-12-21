@@ -222,7 +222,7 @@ FUNCTION Start() AS VOID
 
     LET b AS INTEGER OR Error = AWAIT bad(5000)
     IF b IS Error THEN
-        PRINT "bad:", b.Domain, b.Message
+        PRINT "bad:", b.Domain, b.Code, b.Cause
     END IF
 
     LET c AS INTEGER OR Error = AWAIT halted(5000)
@@ -239,7 +239,7 @@ END FUNCTION
 
 ```
 good: 3
-bad: CORE.Task empty input
+bad: CORE.Task 6 worker error 1: empty input
 halted: CORE.Task 9 task stopped with STOP 3
 slow: CORE.Task 2 AWAIT timed out
 ```
