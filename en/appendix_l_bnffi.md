@@ -158,8 +158,17 @@ Code that uses `Compression` calls `Version()` and gets a `STRING OR Error`. It 
 When you name a library such as `"z"` or `"mylib"`, `BNFfi` must find the actual file on disk. It looks in these places, in order:
 
 * Directories passed with `--ffi-path <dir>`. The option can be repeated, and earlier options win.
-* The environment variable `BN_LIBRARY_PATH`: directories separated by colons, or by semicolons on Windows.
+* The directories listed in `host.libraries.ffi_paths`, in the `bnconfig.toml` that goes with the program. A compiled program reads this list too, so it finds the same library that `bni` found.
 * The standard operating system loader paths (`/usr/lib`, `/usr/local/lib`, and the standard Windows system search).
+
+For example, this file tells `BNFfi` to look in a `clibs` folder next to it:
+
+```toml
+[host.libraries]
+ffi_paths = ["clibs"]
+```
+
+A relative directory starts from the folder that holds `bnconfig.toml`, not from the folder where you run the program. Do not confuse this list with `native_roots`, the directories of the native modules of [Chapter 18](18_native_libraries.md). The two lists are kept apart on purpose: a folder full of C libraries should not become a place from which native modules are loaded.
 
 The explicit options come first so that you, not the machine's configuration, decide which library a program loads. That matters both for reproducibility and for security: a program should not pick up a different library just because someone changed a system directory.
 
@@ -172,7 +181,7 @@ Do not confuse `BNFfi` with the native modules of [Chapter 18](18_native_librari
 | | Native module (Chapter 18) | `BNFfi` |
 | --- | --- | --- |
 | Interface | declared in a `.bn` file, checked against the library by an interface hash | described at run time by `C.Args` and a result object; nothing is checked |
-| Loading | only from the native home and `host.libraries.native_roots`; `BN_LIBRARY_PATH` is refused | `--ffi-path`, then `BN_LIBRARY_PATH`, then the system paths |
+| Loading | only from the native home and `host.libraries.native_roots`; `BN_LIBRARY_PATH` is refused | `--ffi-path`, then `host.libraries.ffi_paths`, then the system paths |
 | Failures | a status that is never data, an `Error` or a stop at the call | whatever the C function does |
 | Access to the system | through the host table, held to the program's capability ceiling | direct: the C code does not go through the host table, so `HOST` policies do not confine it |
 
