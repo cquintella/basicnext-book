@@ -173,17 +173,21 @@ The lesson: use printing in a task for *messages*. A task that must produce a la
 
 ## When a Task Fails
 
-A task can go wrong in more ways than an ordinary function call. The task itself can fail and return an `Error`. It can run `STOP`. It can take too long. And the code that waits for it must be able to tell these cases apart, because each one calls for a different response.
+A task can go wrong in more ways than an ordinary function call. The task itself can fail and return an `Error`. It can run `STOP`. It can make a mistake that would end an ordinary program, such as a division by zero. It can take too long. And the code that waits for it must be able to tell these cases apart, because each one calls for a different response.
 
 Basic Next keeps the rule of [chapter 7](07_alternatives_and_errors.md): failures are values, not exceptions. Whatever goes wrong, `AWAIT` returns an `Error` instead of a result, and the program carries on. When `AWAIT` itself reports the failure, the error's `Domain` is `CORE.Task`, and its `Code` says what happened:
 
 | Code | Value | When |
 | --- | ---: | --- |
+| `INVALID_ARGUMENT` | 1 | The timeout is outside 1 through 60,000, or the result has another type than the variable that receives it. |
 | `TIMEOUT` | 2 | The task did not finish within the timeout. |
-| `TASK_FAILED` | 6 | The task returned an `Error`. Its `Cause` carries the original code and message. |
+| `CLOSED` | 3 | The handle was closed. |
+| `CANCELLED` | 5 | The task was cancelled before it started. |
+| `TASK_FAILED` | 6 | The task returned an `Error`, or a run-time diagnostic ended it. The `Cause` carries the code and message. |
+| `UNAVAILABLE` | 8 | There is no memory left to copy the result. |
 | `STOPPED` | 9 | The task ran `STOP`. The `Message` names the stop code. |
 
-Here are all four outcomes in one program: a task that succeeds, one that returns its own `Error`, one that stops, and one that is too slow for its timeout.
+Here are the outcomes you will meet most often, in one program: a task that succeeds, one that returns its own `Error`, one that divides by zero, one that stops, and one that is too slow for its timeout.
 
 ```basic
 ASYNC FUNCTION Parse(text AS STRING) AS INTEGER OR Error
@@ -191,6 +195,10 @@ ASYNC FUNCTION Parse(text AS STRING) AS INTEGER OR Error
         RETURN NEW Error("Jobs", 1, "Jobs.Parse", "empty input", "the text has no characters")
     END IF
     RETURN LEN(text)
+END FUNCTION
+
+ASYNC FUNCTION LeftOver(sweets AS INTEGER, children AS INTEGER) AS INTEGER OR Error
+    RETURN sweets % children
 END FUNCTION
 
 ASYNC FUNCTION Halt() AS INTEGER OR Error
@@ -208,9 +216,10 @@ END FUNCTION
 FUNCTION Start() AS VOID
     LET good AS Task OR Error = ASYNC Parse("abc")
     LET bad AS Task OR Error = ASYNC Parse("")
+    LET broken AS Task OR Error = ASYNC LeftOver(10, 0)
     LET halted AS Task OR Error = ASYNC Halt()
     LET slow AS Task OR Error = ASYNC Spin(500000000)
-    IF good IS Error OR bad IS Error OR halted IS Error OR slow IS Error THEN
+    IF good IS Error OR bad IS Error OR broken IS Error OR halted IS Error OR slow IS Error THEN
         EPRINT "submission failed"
         RETURN
     END IF
@@ -225,14 +234,19 @@ FUNCTION Start() AS VOID
         PRINT "bad:", b.Domain, b.Code, b.Cause
     END IF
 
-    LET c AS INTEGER OR Error = AWAIT halted(5000)
+    LET c AS INTEGER OR Error = AWAIT broken(5000)
     IF c IS Error THEN
-        PRINT "halted:", c.Domain, c.Code, c.Message
+        PRINT "broken:", c.Domain, c.Code, c.Cause
     END IF
 
-    LET d AS INTEGER OR Error = AWAIT slow(10)
+    LET d AS INTEGER OR Error = AWAIT halted(5000)
     IF d IS Error THEN
-        PRINT "slow:", d.Domain, d.Code, d.Message
+        PRINT "halted:", d.Domain, d.Code, d.Message
+    END IF
+
+    LET e AS INTEGER OR Error = AWAIT slow(10)
+    IF e IS Error THEN
+        PRINT "slow:", e.Domain, e.Code, e.Message
     END IF
 END FUNCTION
 ```
@@ -240,13 +254,18 @@ END FUNCTION
 ```
 good: 3
 bad: CORE.Task 6 worker error 1: empty input
+broken: CORE.Task 6 DIVISION_BY_ZERO: Division by zero: % cannot use zero as its divisor.
 halted: CORE.Task 9 task stopped with STOP 3
 slow: CORE.Task 2 AWAIT timed out
 ```
 
-Three points deserve attention.
+The diagnostic of the broken task also appears on standard error, just as if it had ended the program.
+
+Four points deserve attention.
 
 **A `STOP` in a task does not stop the program.** In a single-threaded program, `STOP` ends everything ([chapter 4](04_control_flow.md)). In a task, it ends only that task's copy of the program, and the code that submitted it receives `STOPPED`. One broken task cannot bring down a server that runs a thousand others.
+
+**A run-time diagnostic in a task does not stop the program either.** In `Start`, a division by zero prints its diagnostic and ends the program. In a task, it ends only that task: the diagnostic names the file and line to fix, and `AWAIT` returns `TASK_FAILED`. As with `STOP`, no `DESTRUCTOR` runs, because the task's whole copy of the program is thrown away. This is a safety net, not a way to handle errors. A task that expects a bad value should test it and return an `Error` of its own.
 
 **A timeout does not cancel the task.** `AWAIT slow(10)` gives up waiting after 10 milliseconds, but the task keeps running in the background, because killing work in the middle could leave things half done. If you no longer need its result, cancel it with `ticket.Cancel()` (which works only if it has not started) or close its queue, which cancels everything still pending. Since a ticket keeps its result until it is closed, you can also simply `AWAIT` it again later with a longer timeout.
 
@@ -291,15 +310,16 @@ FUNCTION Start() AS VOID
         PRINT "submission failed"
         RETURN
     END IF
-    LET joined AS VOID OR Error = queue.Join(TIMEOUT_MS)
-    IF joined IS Error THEN
-        PRINT "join failed:", joined.Message
+    LET first AS VOID OR Error = AWAIT a(TIMEOUT_MS)
+    LET second AS VOID OR Error = AWAIT b(TIMEOUT_MS)
+    IF first IS Error OR second IS Error THEN
+        PRINT "a task failed"
     END IF
     PRINT "both done"
 END FUNCTION
 ```
 
-The two `task ... holds the lock` lines can appear in either order, because the tasks run concurrently and either may get the lock first. But `both done` is always last, because `Join` waits for every ticket in the queue.
+Either task may get the lock first, because they run concurrently. What each one prints is held until its `AWAIT`, so the lines appear in the order of the two `AWAIT`s, and `both done` is always last. `queue.Join` would also wait for both tasks, but it does not show what they printed: without an `AWAIT`, those lines would appear only when the program ends.
 
 Look at `lock.Lock(LOCK_TIMEOUT_MS)`. Even taking a lock has a timeout. If something goes wrong and the lock is never released, the task gets an `Error` after one second instead of waiting forever. That turns a deadlock, the hardest kind of concurrency bug to find, into an ordinary error with a message.
 
@@ -313,6 +333,7 @@ Two more rules make locks safer:
 Every resource in `BNDispatch` has an explicit limit, so that no program can exhaust the machine or wait forever by accident:
 
 * A concurrent queue has 1 to 64 workers.
+* The queues of a program have at most 256 workers together. A queue that would pass this limit is not created: you get `Dispatch.UNAVAILABLE`.
 * A queue holds at most 1024 pending tickets. Submitting more returns `Dispatch.SATURATED`.
 * Every timeout is between 1 and 60,000 milliseconds (one minute). An `AWAIT` timeout written as a literal outside that range is the compile-time error `AWAIT_TIMEOUT`.
 * A wait that runs past its timeout returns an `Error` with `Code` `Dispatch.TIMEOUT`.
@@ -337,7 +358,7 @@ The classes, their members, and the error codes are listed in [Appendix M](appen
 * A **task** is a named `ASYNC FUNCTION` returning `T OR Error`. `ASYNC queue Fn(args)` submits it and returns a **ticket**; `AWAIT ticket(ms)` waits for its result.
 * Tasks run on **their own copy** of the program's state. Only simple values cross the boundary, plus the `BNDispatch` synchronization objects, which are shared on purpose.
 * A task's output is held and passed on when it is collected.
-* When a task fails, `AWAIT` returns an `Error` in the `CORE.Task` domain: `TIMEOUT`, `TASK_FAILED` (the task's own error is kept), or `STOPPED`. A `STOP` in a task ends only that task.
+* When a task fails, `AWAIT` returns an `Error` in the `CORE.Task` domain: `TIMEOUT`, `TASK_FAILED` (the task's own error is kept), or `STOPPED`, among others. A `STOP` or a run-time diagnostic in a task ends only that task.
 * **Every limit is explicit and every wait has a timeout**, so a stuck task produces an error, not a stuck program.
 
 The next chapter turns from writing programs to a skill every programmer needs: finding out why a program does not do what you expected.
