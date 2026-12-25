@@ -398,6 +398,14 @@ END FUNCTION
 
 The two forms above produce the same output here only because the literal ends with a space. Prefer the comma form for messages assembled from several values, and reserve `+` for text that is genuinely one string.
 
+A program that cannot print does not carry on as if it had. Suppose `lines.bn` prints a hundred thousand lines and you ask for only the first one, with `bni run lines.bn | head -1`. The command `head` reads one line and leaves, so the rest of the text has nowhere to go, and the program stops:
+
+```
+error[OUTPUT_ERROR]: Cannot write output: cannot write output: Broken pipe (os error 32)
+```
+
+The same happens when the output goes to a file and the disk fills up. The program ends with a non-zero status, so a script that called it can tell that the text is incomplete.
+
 ## Choosing Types Deliberately
 
 Three habits follow from the rules in this chapter. They are worth adopting from your very first program.
@@ -418,6 +426,7 @@ Three habits follow from the rules in this chapter. They are worth adopting from
 | `NAME_NOT_FOUND` | A name is not declared, such as the lowercase `true`. |
 | `NUMERIC_OVERFLOW` | An integer operation leaves the range of its type. |
 | `INDEX_OUT_OF_BOUNDS` | A string index is outside `0` through `LEN(s) - 1`. |
+| `OUTPUT_ERROR` | The text of a `PRINT` or `EPRINT` cannot be written. |
 
 ## Summary
 

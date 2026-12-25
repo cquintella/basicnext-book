@@ -257,6 +257,28 @@ Like a vector, a structure is a value type. `LET result AS Point = p` makes a co
 
 A structure is deliberately simple. It holds data and nothing else. It has no methods, no constructor, no static fields, and no private parts: every field is public. When a type needs to protect its data, or attach behaviour to it, you want a class instead ([chapter 9](09_classes_and_interfaces.md)). Keeping the two separate means that when you see `STRUCT`, you know you are looking at plain data with no surprises inside.
 
+A field can also be a vector, with one dimension or more. A game board keeps its cells next to the number of moves played:
+
+```basic
+STRUCT Board
+    cells AS INTEGER[2][3]
+    moves AS INTEGER
+END STRUCT
+
+FUNCTION Start() AS VOID
+    LET first AS Board
+    first.cells[1][2] = 7
+    LET second AS Board = first
+    second.cells[1][2] = 9
+    second.moves++
+    PRINT first.cells[1][2], second.cells[1][2]    // 7 9
+    PRINT first.cells[0][0]                        // 0
+    PRINT first.moves, second.moves                // 0 1
+END FUNCTION
+```
+
+Copying the board copies its cells too. The move written in `second` leaves `first` as it was.
+
 ### Structure Literals
 
 The last variable in the example, `corner`, is filled with a bracket literal, just like a vector: one value per field, in the order the fields are declared. You can use such a literal anywhere a structure type is expected: as a starting value, a field's default, a function argument, a `RETURN` value, or in an assignment.

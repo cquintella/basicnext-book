@@ -111,6 +111,7 @@ If you use a generic DAP launcher (such as Mock Debug, or an executable adapter 
 ### What You Can Do in VS Code
 
 * **Breakpoints:** Click in the margin (gutter) next to any executable line of code, or press `F9`. A red dot indicates an active breakpoint.
+* **Conditional Breakpoints:** In a loop of a thousand turns, you want only the turn that goes wrong. Right-click the margin and choose **Add Conditional Breakpoint**. With the condition `total < 0`, the program stops there only when `total` is negative. A hit count of `% 100` stops at every hundredth hit. A **logpoint** does not stop at all: it writes a message such as `i is {i}` to the Debug Console and lets the program go on.
 * **Session Control:** Press `F5` to start debugging the active file. Execution proceeds until the first breakpoint is encountered.
 * **Stepping Controls:**
   * **Step Over (`F10`):** Advances execution to the next line in the current function without descending into called functions.
@@ -119,8 +120,11 @@ If you use a generic DAP launcher (such as Mock Debug, or an executable adapter 
   * **Continue (`F5`):** Resumes free execution until the next breakpoint or program completion.
   * **Restart (`Ctrl+Shift+F5` / `Cmd+Shift+F5`):** Terminates and re-launches the program cleanly.
 * **Variable Inspection:** The **Variables** panel shows every local variable in the current stack frame, with its declared type (`INTEGER`, `STRING`, `FLOAT`, alternative types, and so on) and its current value.
+* **Expressions:** While the program is paused, type an expression in the Debug Console or in the **Watch** panel: `grid[1][0]`, `i % 100 = 0`, `node.value > limit`. The debugger can read names, fields, and elements, calculate with numbers, and compare. It refuses anything that could change the program, such as a function call, `NEW`, or `++`, so looking at a value never alters it. Expressions work in the function where the program is paused, not in its callers.
 * **Call Stack:** The **Call Stack** panel shows the chain of active calls, with function names and line numbers. Click any frame to see that frame's local variables.
 * **Program Output:** What the program writes appears in the **Debug Console**, in the order it was written, before the editor shows the next stop. `PRINT` output arrives as standard output and `EPRINT` output as standard error, which the editor usually shows in another colour. When the editor runs the program in its integrated terminal, `PRINT` and `INPUT()` use that terminal, while `EPRINT` still goes to the Debug Console, so messages stay apart from the program's own text ([chapter 12](12_host.md#hostconsole)).
+
+The debugger follows the main line of the program only. A breakpoint inside an `ASYNC` function, or in a function that a task calls, does not stop the program ([chapter 15](15_concurrency.md)). To study such a function, call it from an ordinary function first.
 
 ---
 
