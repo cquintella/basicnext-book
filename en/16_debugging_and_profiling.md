@@ -124,7 +124,7 @@ If you use a generic DAP launcher (such as Mock Debug, or an executable adapter 
 * **Call Stack:** The **Call Stack** panel shows the chain of active calls, with function names and line numbers. Click any frame to see that frame's local variables.
 * **Program Output:** What the program writes appears in the **Debug Console**, in the order it was written, before the editor shows the next stop. `PRINT` output arrives as standard output and `EPRINT` output as standard error, which the editor usually shows in another colour. When the editor runs the program in its integrated terminal, `PRINT` and `INPUT()` use that terminal, while `EPRINT` still goes to the Debug Console, so messages stay apart from the program's own text ([chapter 12](12_host.md#hostconsole)).
 
-The debugger follows the main line of the program only. A breakpoint inside an `ASYNC` function, or in a function that a task calls, does not stop the program ([chapter 15](15_concurrency.md)). To study such a function, call it from an ordinary function first.
+A program with tasks ([chapter 15](15_concurrency.md)) has more than one line of execution, and the debugger follows them all. Put a breakpoint inside an `ASYNC` function and the program stops there. The **Call Stack** panel then shows `Start` and each running task as a separate thread, with the name of its function and a number, such as `Worker #2`. When one stops, all stop, so you can click another thread and see where it was and what its variables held. A thread that is waiting, in an `AWAIT` for instance, shows its variables but does not evaluate expressions until the wait ends. A step moves only the thread you chose: the others run while it does, and stop again when it ends.
 
 ---
 
