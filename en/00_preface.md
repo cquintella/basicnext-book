@@ -2,7 +2,9 @@
 
 [Contents](toc.md)
 
-> My name is Carlos Alvaro Quintella, I'm the creator of Basic Next the programming language. I started this jorney because of a problem I could describe precisely but could not solve by switching the tools. Over a career in systems architecture, IT infrastructure, information security, and teaching, I watched the distance grow between having an idea and having a program that runs it. The distance is not made of algorithms. It is made of building, configuring, learning frameworks and programming conventions, and of language details I had to memorize rather than simply learn — not to mention error messages that did little to help solve the problem.
+> Hello all, My name is Carlos Quintella I'm the creator of Basic Next the programming language. I started this journey because of a problem I could describe precisely but could not solve by switching the tools. Over a career in systems architecture, IT infrastructure, information security, and teaching, I watched the distance grow between having an idea and having a program that runs it. The distance is not made of algorithms. It is made of building, configuring, learning frameworks and programming conventions, and of language details I had to memorize rather than simply learn — not to mention error messages that did little to help solve the problem.
+
+- Carlos Alvaro de Macedo Soares Quintella <mailto:caq@intelliurb.com>
 
 Basic Next was created in August 2026, with its first version released in September 2026. After version 0.4, the language and its toolchain began to be developed through agentic programming.
 
