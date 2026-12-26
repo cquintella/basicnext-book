@@ -188,7 +188,7 @@ Each line states one fact:
 
 What if someone updates `DemoCounter.bn`, adding a parameter to a function, but forgets to rebuild the native library? The two would no longer match. In C, such a mismatch often goes unnoticed until the program crashes in a strange place, because the native code reads an argument that was never passed.
 
-Basic Next guards against this with a fingerprint. From the module's native declarations and its descriptor, the toolchain computes a 32-byte SHA-256 *interface hash* (`bn-interface-1`). It covers the ABI version, the native handle types, and, for every native member, its symbol name, receiver, parameter types, and how its result is returned. Change any of these and the hash changes.
+Basic Next guards against this with a fingerprint. From the module's native declarations and its descriptor, the toolchain computes a 32-byte SHA-256 *interface hash* (`bn-interface-2`). It covers the ABI version, the native handle types, and, for every native member, its symbol name, receiver, parameter types, and how its result is returned. Change any of these and the hash changes.
 
 Every conforming native library exports a small structure, `bn_<lib>_library_info`, that carries its `abi_version` and the interface hash it was built against. Both static verification and dynamic loading compare the descriptor, the library's exported symbols, the ABI version, and the interface hash. A stale or mismatched library is refused *before* any user code runs.
 
