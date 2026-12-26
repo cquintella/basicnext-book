@@ -160,6 +160,39 @@ A class has at most one constructor. Declaring a second one is a `DUPLICATE_NAME
 >
 > Many languages allow several constructors that differ only in their parameter types, a feature called *overloading*. The trouble is that `NEW Temperature(212.0)` does not say what `212.0` means. Is it Celsius? Fahrenheit? Kelvin? The reader has to look up which constructor takes which arguments. A single constructor, plus factory methods with descriptive names such as `FromFahrenheit`, makes every way of building an object say what it does.
 
+### A Field That Only the Constructor Can Fill
+
+A field of type `INTEGER` starts at 0, and one of type `STRING` starts empty. But what is the starting value of a field that holds an object? There is no "empty" `Point` to put there. Such a field either gets a value with `=` where it is declared, or gets its first value in the constructor:
+
+```basic
+CLASS Point
+    PUBLIC x AS INTEGER
+
+    PUBLIC FUNCTION CONSTRUCTOR(x AS INTEGER)
+        SELF.x = x
+    END FUNCTION
+END CLASS
+
+CLASS Line
+    PRIVATE first AS Point
+
+    PUBLIC FUNCTION CONSTRUCTOR(x AS INTEGER)
+        SELF.first = NEW Point(x)
+    END FUNCTION
+
+    PUBLIC FUNCTION Origin() AS INTEGER
+        RETURN SELF.first.x
+    END FUNCTION
+END CLASS
+
+FUNCTION Start() AS VOID
+    LET line AS Line = NEW Line(3)
+    PRINT line.Origin()    // 3
+END FUNCTION
+```
+
+The compiler follows every path through the constructor. If the assignment were inside an `IF` with no `ELSE`, one path would leave `first` without a value, and the program would be rejected with `FIELD_NOT_INITIALIZED`. The same happens if the constructor reads the field, calls a method, or passes `SELF` to other code before every field has its value. An object that is only half built can never be seen from outside.
+
 A class that declares no constructor gets an automatic one, which takes no parameters and is `PRIVATE`. This is intentional: no code outside the class can create its objects until the class says how they should be created. A class meant to be created by others must declare a `PUBLIC` constructor, even an empty one, as `Counter` does. Without it, `NEW` is rejected:
 
 ```
@@ -440,6 +473,7 @@ error[PRIVATE_ACCESS]: Private member access: CLASS 'Counter' has only an implic
 | `PRIVATE_ACCESS` | A `PRIVATE` member, or the implicit `PRIVATE` constructor, is used from outside the class. |
 | `PROTECTED_ACCESS` | A `PROTECTED` member is used from outside the class and its subclasses. |
 | `INVALID_SUPER` | A subclass constructor does not call the constructor of its base class with `SUPER(...)`. |
+| `FIELD_NOT_INITIALIZED` | A path through the constructor misses the first value of a field that has none, or uses the object before it. |
 | `OVERRIDE_REQUIRED` | A method overrides an inherited one without `OVERRIDE`. |
 | `OVERRIDE_WITHOUT_BASE` | A method is marked `OVERRIDE` but no ancestor declares it. |
 | `DUPLICATE_NAME` | A class declares a second constructor. |

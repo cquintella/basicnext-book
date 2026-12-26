@@ -38,6 +38,8 @@ LET lower AS FLOAT = Math.FLOOR(3.9)
 - **Descriptive statistics:** `MEAN`, `MEDIAN`, `MODE`, `STDEV`, `VARIANCE`, `RANGE`, `QUARTILE1`, `QUARTILE3`; the population forms `PVariance` and `PStdev` (which divide by `n` instead of `n − 1`); `Quantile(values, p)` (R type 7); the shape measures `Skewness`, `Kurtosis` (excess), `PSkewness`, and `PKurtosis`; and `Covariance(x, y)` and `Correlation(x, y)` for two vectors of the same length.
 - **Reductions:** `Sum`, `Product`, and `Dot`.
 - **Student's t distribution:** `StudentT`, `StudentTPvalue`, and `StudentTQuantile`.
+- **Derivatives:** `Derivative` and `DerivativeWith`.
+- **Embeddings and neural networks:** `Norm`, `Normalize`, `CosineSimilarity`, `EuclideanDistance`, `Tanh`, `Sigmoid`, `Erf`, `Gelu`, `Softmax`, `LogSumExp`, `MatMul`, `MeanPool`, and `LayerNorm`.
 - **Range constants:** `MAX_INTEGER`, `MIN_INTEGER`, `MAX_FLOAT`, `MIN_FLOAT`, and variants for each width.
 - **Mathematical constants:** `Pi` and `Euler`, the `FLOAT` values closest to π and e.
 - **Integer divisors:** `Gcd` (greatest common divisor) and `Lcm` (least common multiple), on `INT64`.
@@ -137,6 +139,45 @@ END FUNCTION
 ```
 
 A `df` of 0 or less gives `NAN`, as does a `p` outside 0 to 1. At the edges, `p` of 0, 0.5, and 1 give `-INF`, `0.0`, and `INF`. With infinite degrees of freedom, the t distribution becomes the familiar *normal distribution*, so the last line is the well-known 1.96 from the normal table. All three functions share one implementation, so the interpreter and the compiler print the same digits.
+
+### Derivatives
+
+The *derivative* of a function at a point is its slope there: how fast the result changes when the argument moves a little. `Derivative(f, x)` estimates it from the values of `f` alone, so you pass the function itself ([chapter 5](05_functions.md)):
+
+```basic
+IMPORT BNMath AS Math
+
+FUNCTION Cube(x AS FLOAT) AS FLOAT
+    RETURN x * x * x
+END FUNCTION
+
+FUNCTION Start() AS VOID
+    LET slope AS Math.DerivativeResult = Math.Derivative(Cube, 2.0)
+    PRINT slope.df, slope.status    // 12.0 0
+END FUNCTION
+```
+
+The derivative of x³ is 3x², which is 12 at `x = 2`. The result is a `STRUCT`: `df` is the estimate, `error` says how much to trust it, and `status` is 0 when the search converged. `DerivativeWith` takes options as well, such as the tolerance and the side to look at.
+
+### Vectors That Stand for Words
+
+Search engines and language models turn each word or sentence into a vector of numbers, called an *embedding*, so that similar meanings get vectors that point in similar directions. `BNMath` has the functions this needs. The most useful one is `CosineSimilarity`, which is 1 for the same direction, 0 for unrelated ones, and −1 for opposite ones:
+
+```basic
+IMPORT BNMath AS Math
+
+FUNCTION Start() AS VOID
+    LET cat AS FLOAT[3] = [0.9, 0.1, 0.3]
+    LET kitten AS FLOAT[3] = [0.8, 0.2, 0.4]
+    LET truck AS FLOAT[3] = [-0.2, 0.9, -0.1]
+    PRINT Math.CosineSimilarity(cat, kitten)    // 0.9836443733741067
+    PRINT Math.CosineSimilarity(cat, truck)     // -0.13564735326100572
+END FUNCTION
+```
+
+(These three vectors are invented for the example. Real ones come from a trained model and have hundreds of elements.)
+
+`Norm` gives the length of a vector, `Normalize` a copy of length 1, and `EuclideanDistance` the distance between two. The building blocks of a neural network are there too: `Tanh`, `Sigmoid`, `Erf`, `Gelu`, `Softmax`, `LogSumExp`, `MatMul`, `MeanPool`, and `LayerNorm`.
 
 ### Numeric Limits
 
@@ -289,14 +330,14 @@ All of them follow the same conventions, described in [Appendix E](appendix_e_ex
 | Diagnostic | Raised when |
 | --- | --- |
 | `NUMERIC_OVERFLOW` | `Gcd` or `Lcm` produce a result that does not fit `INT64`. |
-| `VECTOR_LENGTH_MISMATCH` | `Dot` is called with two vectors of different length. |
+| `VECTOR_LENGTH_MISMATCH` | `Dot`, `CosineSimilarity`, or another function of two vectors gets different lengths, or `MatMul` gets sizes that do not match its vectors. |
 | `ALLOCATION_TOO_LARGE` | A `BNString` operation would produce a string exceeding the 16 MiB host string limit. |
 | `INVALID_DATE`, `INVALID_TIME`, `INVALID_TIMEZONE`, `PARSE_ERROR` | Temporal text does not match its standard form. |
 
 ## Summary
 
 * The core language is small on purpose. Everything else lives in `BN*` modules, each imported with an alias.
-* `BNMath` provides IEEE 754 mathematics, statistics with compensated sums, Student's t, numeric limits, and constants such as `Pi`. Its results are identical under the interpreter and the compiler.
+* `BNMath` provides IEEE 754 mathematics, statistics with compensated sums, Student's t, derivatives, functions for embeddings, numeric limits, and constants such as `Pi`. Its results are identical under the interpreter and the compiler.
 * `BNString` adds searching, trimming, Unicode case conversion, tokenizing, and strict number parsing with `ToNumber`.
 * `BNPallet` shows that a module can consist of constants alone.
 * Dates and times separate *instants* (`TIMESTAMP`) from *civil time* (`DATE`, `TIME`). They have no literals, and every conversion between the two names its time zone.

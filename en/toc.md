@@ -122,6 +122,8 @@ This edition teaches the 0.7 line of Basic Next and is checked against the 0.7.6
 - `BNMath`
 - Sums and products
 - Student's t
+- Derivatives
+- Vectors That Stand for Words
 - `BNString`
 - `BNPallet`
 - Dates and Times

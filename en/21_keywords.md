@@ -234,7 +234,7 @@ Precedence, loosest first, is `OR`, `XOR`, `AND`, `IS`, the comparisons, `SHL` a
 
 ### IS
 
-`IS` tests a member of an alternative and narrows the value in that branch: `x IS INTEGER`, `x IS NULL`, `x IS NA`, `x IS EOF`, `x IS Error`. On a floating-point value, `IS NAN`, `IS INF`, and `IS -INF` are the tests; `NAN` compares equal to nothing, itself included. `IS POINTER TO T` tests a pointer. Narrowing is taught in [chapter 7](07_alternatives_and_errors.md).
+`IS` tests a member of an alternative and narrows the value in that branch: `x IS INTEGER`, `x IS NULL`, `x IS NA`, `x IS EOF`, `x IS Error`. On a floating-point value, `IS NAN`, `IS INF`, and `IS -INF` are the tests; `NAN` compares equal to nothing, itself included. `IS POINTER TO T` tests a pointer. `x IS NOT T` is the opposite test, and `x IS T AS name` gives the tested value a name where the test is true. Narrowing is taught in [chapter 7](07_alternatives_and_errors.md).
 
 ## Decisions and loops
 
@@ -581,7 +581,7 @@ END FUNCTION
 
 ### FUNCTION CONSTRUCTOR
 
-`FUNCTION CONSTRUCTOR` is one construct. It takes an optional parameter list, has no result type, and closes with `END FUNCTION`. A class has at most one. `NEW` allocates the most-derived object, runs `SUPER` (the base field initializers and the base constructor, and so on), then the derived field initializers, then the rest of the derived constructor. A class that does not `EXTENDS` another runs its field initializers, then the constructor body.
+`FUNCTION CONSTRUCTOR` is one construct. It takes an optional parameter list, has no result type, and closes with `END FUNCTION`. A class has at most one. `NEW` allocates the most-derived object, runs `SUPER` (the base field initializers and the base constructor, and so on), then the derived field initializers, then the rest of the derived constructor. A class that does not `EXTENDS` another runs its field initializers, then the constructor body. A field without a default may get its first value there ([chapter 9](09_classes_and_interfaces.md)).
 
 ### CONSTRUCTOR
 

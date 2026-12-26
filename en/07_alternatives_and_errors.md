@@ -141,6 +141,48 @@ If the guard did not leave the function, `line` could still be `EOF` below it, a
 
 This is the most common pattern in Basic Next code: check for the unusual case first, get rid of it, and then work with the narrowed value in peace.
 
+### Testing for "Not"
+
+Often the interesting case is the one where a value *is* there. `value IS NOT T` is the opposite of `value IS T`, and it narrows as well: where it is true, `T` is no longer one of the members.
+
+```basic
+FUNCTION Start() AS VOID
+    LET position AS INTEGER OR NULL = 3
+    IF position IS NOT NULL THEN
+        PRINT position + 1    // 4
+    END IF
+END FUNCTION
+```
+
+### Naming the Tested Value
+
+Narrowing works on a local variable, because the compiler can see everything that happens to it. A field, an element of a vector, or the result of a call is different: between the test and the use, some other code could change it. So testing `node.next` tells the compiler nothing about the *next* time you read `node.next`.
+
+The solution is to give the tested value a name. `value IS T AS name` reads the value once, tests it, and calls it `name` wherever the test is known to be true:
+
+```basic
+CLASS Node
+    PUBLIC value AS INTEGER
+    PUBLIC next AS Node OR NULL = NULL
+
+    PUBLIC FUNCTION CONSTRUCTOR(value AS INTEGER)
+        SELF.value = value
+    END FUNCTION
+END CLASS
+
+FUNCTION Start() AS VOID
+    LET first AS Node = NEW Node(1)
+    first.next = NEW Node(2)
+    IF first.next IS Node AS following THEN
+        PRINT "next holds", following.value    // next holds 2
+    END IF
+END FUNCTION
+```
+
+(The `CLASS` in this example is the subject of [chapter 9](09_classes_and_interfaces.md). Here it only provides a field to test.)
+
+Inside the `IF`, `following` is a `Node`, and it cannot be assigned. After `END IF` the name no longer exists.
+
 ### What Does Not Narrow
 
 Only an `IS` test narrows. (If you know Swift, this is like `if let` or `guard let` unwrapping an optional.) A starting value does *not* narrow: after `LET score AS INTEGER OR NULL = 5`, the variable is still an `INTEGER OR NULL`, and arithmetic on it is still rejected. You might think the compiler should be able to see that `score` is obviously 5. But the declared type is a promise about what the variable *may* hold, and the compiler respects that promise everywhere, not just on the first line.
@@ -349,7 +391,7 @@ If all you want is to end a line, just use another `PRINT`, which already writes
 
 * An **alternative type**, such as `STRING OR EOF` or `INTEGER OR Error`, says that a value may be one of several things. The compiler will not let you use it as any one of them until you have checked.
 * There are three markers of absence: `NULL` (no value), `NA` (missing data), and `EOF` (end of input). A value can be absent only if its type says so.
-* `value IS T` tests which member a value holds, and **narrows** the variable inside the branch where the test is true, or after a guard that leaves. Only `IS` narrows.
+* `value IS T` tests which member a value holds, and **narrows** the variable inside the branch where the test is true, or after a guard that leaves. Only `IS` narrows. `IS NOT` is the opposite test, and `value IS T AS name` names the tested value of a field, an element, or a call.
 * `INPUT` returns `STRING OR EOF`, because input can always run out.
 * Basic Next has no exceptions. An operation that can fail returns `T OR Error`. The caller either handles the error or propagates it by returning it.
 * An `Error` has five fields: `Domain`, `Code`, `Operation`, `Message`, and `Cause`. Create your own with `NEW Error`.
