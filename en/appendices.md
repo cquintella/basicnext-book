@@ -56,6 +56,7 @@ Each code below lists the chapter that introduces it, where you will find the ru
 | `PRIVATE_ACCESS` | A `PRIVATE` member or the implicit constructor is used from outside its class. | [Chapter 9](09_classes_and_interfaces.md) |
 | `PROTECTED_ACCESS` | A `PROTECTED` member is used outside its class and subclasses. | [Chapter 9](09_classes_and_interfaces.md) |
 | `INVALID_SUPER` | A subclass constructor does not call its base constructor with `SUPER(...)`. | [Chapter 9](09_classes_and_interfaces.md) |
+| `FIELD_NOT_INITIALIZED` | A path through a constructor misses the first value of a field, or uses the object before it. | [Chapter 9](09_classes_and_interfaces.md) |
 | `OVERRIDE_REQUIRED` | A method overrides an inherited one without `OVERRIDE`. | [Chapter 9](09_classes_and_interfaces.md) |
 | `OVERRIDE_WITHOUT_BASE` | A method is marked `OVERRIDE`, but no ancestor declares it. | [Chapter 9](09_classes_and_interfaces.md) |
 | `INVALID_RELEASE_TARGET` | `RELEASE` names an element, a field, or a static field. | [Chapter 10](10_memory.md) |
