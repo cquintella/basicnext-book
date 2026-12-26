@@ -54,8 +54,8 @@ When you start a debugging session in your editor:
 
 * The editor starts `bni dap` as a child process.
 * It sends an `initialize` request and learns what the adapter can do.
-* It sends your breakpoints with `setBreakpoints`, before the program starts.
-* It sends a `launch` request naming the entry file (for example, `program.bn`).
+* It sends a `launch` request naming the entry file (for example, `program.bn`). The adapter checks the program and answers with an `initialized` event; nothing runs yet.
+* It sends your breakpoints with `setBreakpoints`, and then `configurationDone`. Only now does the program start, so a breakpoint on its first line works.
 * The interpreter pauses whenever it reaches a line with a breakpoint, or after each single step (`next`, `stepIn`, `stepOut`).
 * While the program is paused, the editor asks for the call stack (`stackTrace`), the scopes of each frame (`scopes`), and the variables in each scope (`variables`), and shows them to you.
 
