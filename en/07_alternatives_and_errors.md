@@ -100,6 +100,27 @@ END FUNCTION
 
 The literal `5` takes the `INT64` member. The string `"EOF"` and the marker `EOF` belong to different members, so they compare as unequal.
 
+### A Function Result That May Be Absent
+
+In a function type, an `OR` after `AS` belongs to the result. To make the function itself optional, put its type in parentheses before `OR NULL`.
+
+```basic
+FUNCTION Pick(number AS INTEGER) AS INTEGER OR NULL
+    IF number = 0 THEN
+        RETURN NULL
+    END IF
+    RETURN number
+END FUNCTION
+
+FUNCTION Start() AS VOID
+    LET choose AS FUNCTION(INTEGER) AS INTEGER OR NULL = Pick
+    LET handler AS (FUNCTION(INTEGER) AS INTEGER) OR NULL = NULL
+    PRINT choose(0) IS NULL, handler IS NULL    // TRUE TRUE
+END FUNCTION
+```
+
+The call to `choose` returns a value that may be absent. The binding `handler` can itself be absent, so check it before calling it.
+
 ## Testing and Narrowing with `IS`
 
 A value of alternative type cannot be used where a specific member is needed. You cannot add 1 to an `INTEGER OR NULL`, because it might be `NULL`:
