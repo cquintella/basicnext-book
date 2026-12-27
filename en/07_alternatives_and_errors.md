@@ -83,6 +83,23 @@ END FUNCTION
 
 So `LET e AS INT8 OR INT16 = 1` is rejected, because both members are integers and neither is the default. `LET e AS INT8 OR INT16 = 1 AS INT16` is fine. As always, when there is a real choice to make, Basic Next asks you to make it instead of making it for you.
 
+### Comparing Alternatives
+
+Equality checks the active member and the value it holds. A numeric literal in a comparison takes the member it would take if stored in that alternative type.
+
+```basic
+FUNCTION Start() AS VOID
+    LET position AS INT64 OR NULL = 5
+    LET last AS STRING OR EOF = EOF
+    LET line AS STRING OR EOF = "EOF"
+    PRINT position = 5      // TRUE
+    PRINT last = line       // FALSE
+    PRINT last = EOF        // TRUE
+END FUNCTION
+```
+
+The literal `5` takes the `INT64` member. The string `"EOF"` and the marker `EOF` belong to different members, so they compare as unequal.
+
 ## Testing and Narrowing with `IS`
 
 A value of alternative type cannot be used where a specific member is needed. You cannot add 1 to an `INTEGER OR NULL`, because it might be `NULL`:
