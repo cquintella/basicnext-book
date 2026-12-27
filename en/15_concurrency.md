@@ -261,6 +261,8 @@ slow: CORE.Task 2 AWAIT timed out
 
 The diagnostic of the broken task also appears on standard error, just as if it had ended the program.
 
+If a library member starts the task, its diagnostic keeps the program's originating call and the name of that public member, even after the member has returned.
+
 Four points deserve attention.
 
 **A `STOP` in a task does not stop the program.** In a single-threaded program, `STOP` ends everything ([chapter 4](04_control_flow.md)). In a task, it ends only that task's copy of the program, and the code that submitted it receives `STOPPED`. One broken task cannot bring down a server that runs a thousand others.
