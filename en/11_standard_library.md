@@ -235,9 +235,31 @@ Look at the test on `words`. `Tokenizer` returns `S.Tokenizer OR NULL`, and the 
 
 An operation that would produce a string larger than 16 MiB, the host's limit, stops with `ALLOCATION_TOO_LARGE`. `S.String` and `S.Tokenizer` objects follow the ARC rules from [chapter 10](10_memory.md), like any other object.
 
-The full API is in [`language/0.7/bnstring.md`](https://github.com/cquintella/bnstd/blob/65788d37594c15264e1c07fd48f88b0a341b5709/language/0.7/bnstring.md), and the runnable [`bnstring_tour.bn`](https://github.com/cquintella/BasicNext/blob/v0.7.6/examples/bnstring_tour.bn) shows it in action. Remember that the simple conversions `VAL` and `STR` are part of the core language and need no import.
+The full API is in [`language/0.7/bnstring.md`](https://github.com/cquintella/bnstd/blob/8c7aca08b2b485348bc7d4913bee736b266e6233/language/0.7/bnstring.md), and the runnable [`bnstring_tour.bn`](https://github.com/cquintella/bnstd/blob/8c7aca08b2b485348bc7d4913bee736b266e6233/examples/bnstring_tour.bn) shows it in action. Remember that the simple conversions `VAL` and `STR` are part of the core language and need no import.
+
+### Pieces of Text
+
+To keep whole sentences where possible, give `Chunker` a character limit:
+
+```basic
+LET pieces AS S.Chunker OR NULL = S.Chunker.New("One. Two. Three.", 10, 0)
+IF pieces IS S.Chunker THEN
+    PRINT pieces.Next()    // One. Two.
+    PRINT pieces.Next()    // Three.
+END IF
+```
+
+A nonzero overlap carries the last few characters into the next piece. Use
+`Position()` after a successful `Next()` to keep the piece's position in the
+source, and stop reading when `Next()` gives `EOF`. To keep the pieces and their
+source positions in a table, use [`Data.Chunks`](appendix_i_bndata.md#searching-pieces-of-text).
+
+`CharAt` returns a one-character `STRING`; an index outside the string stops
+with `INDEX_OUT_OF_BOUNDS`. `Tokenizer.Next` and `Chunker.Next` reserve `EOF`
+for the end of their input.
 
 ## `BNPallet`
+
 
 `BNPallet` is the smallest module in the standard library, and it makes an interesting point: a module does not have to contain any code at all. `BNPallet` contains only constants: the named colours of the CSS Color 4 standard, each stored as a `UINT32` in the form `0xRRGGBB` (two hex digits each for red, green, and blue). Where CSS defines two names for the same colour, such as `AQUA` and `CYAN`, or `GRAY` and `GREY`, both are kept, with the same value.
 

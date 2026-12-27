@@ -149,6 +149,71 @@ Which to use is a question about your data, not about the language. Dropping row
 
 Remember that `DropNA` returns a *new* frame. Every `Data.DataFrame` instance, including ones returned by methods, must be released with `RELEASE` when no longer needed.
 
+## Searching Pieces of Text
+
+Search the pieces of `notes.txt` and print the source position of the best
+match. This example's model makes a two-number vector from the length of
+each piece.
+
+```basic
+IMPORT BNData AS Data
+
+CLASS LengthModel IMPLEMENTS Data.Embedder
+    PUBLIC FUNCTION CONSTRUCTOR()
+    END FUNCTION
+
+    PUBLIC FUNCTION Model() AS STRING
+        RETURN "length-example"
+    END FUNCTION
+
+    PUBLIC FUNCTION Size() AS INTEGER
+        RETURN 2
+    END FUNCTION
+
+    PUBLIC FUNCTION Embed(texts AS STRING[], vectors AS POINTER TO FLOAT[]) AS VOID OR Error
+        FOR i AS INTEGER = 0 TO LEN(texts) - 1
+            vectors[2 * i] = LEN(texts[i]) AS FLOAT
+            vectors[2 * i + 1] = 1.0
+        END FOR
+    END FUNCTION
+END CLASS
+
+FUNCTION Start() AS VOID
+    LET pieces AS Data.DataFrame OR Error = Data.Chunks("notes.txt", "One. Longer.", 7, 0)
+    IF pieces IS Error THEN
+        PRINT pieces.Message
+        RETURN
+    END IF
+
+    LET model AS LengthModel = NEW LengthModel()
+    LET added AS VOID OR Error = Data.Embed(pieces, "text", "shape", model)
+    IF added IS Error THEN
+        PRINT added.Message
+        RETURN
+    END IF
+
+    LET query AS FLOAT[2] = [5.0, 1.0]
+    LET found AS Data.DataFrame OR Error = Data.Nearest(pieces, "shape", query, model.Model(), 1)
+    IF found IS Error THEN
+        PRINT found.Message
+        RETURN
+    END IF
+
+    PRINT found.GetInteger(0, "position")
+END FUNCTION
+```
+
+`Chunks` produces the columns `source`, `position`, and `text`. Each position
+counts Unicode scalar values from zero. `Embed` calls the program's model in
+batches and adds the vector column `shape` and the model column `shape_model`
+together. The model writes each vector at the offset `i * Size()` in the output
+region. If a row has missing text, both new cells are `NA`.
+
+`Nearest` compares the query against the vectors from the named model. It
+returns a table with the original columns and a `score` column, highest
+cosine similarity first. Equal scores keep the order of the source table.
+Each vector column has a fixed size and stores its values as `FLOAT32`.
+
 ---
 
 [Next: Appendix J: BNSqlite →](appendix_j_bnsqlite.md)

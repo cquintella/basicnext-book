@@ -4,16 +4,19 @@
 
 A *relational database* stores data in tables and lets you ask questions about them in SQL, the query language invented at IBM in the 1970s. Most databases, such as PostgreSQL or MySQL, are *servers*: a separate program that you install, start, and connect to over the network. SQLite, written by D. Richard Hipp in 2000, took a different path. It is a library. The whole database engine lives inside your program, and the whole database is one ordinary file. There is nothing to install and nothing to administer. That is why SQLite is probably the most widely deployed database in the world: it is inside every phone and every web browser.
 
-`BNSqlite` is the Basic Next module for SQLite. The engine runs completely in-process, using the C SQLite3 implementation bundled with the runtime (`libsqlite3-sys` in `bn_rt`). It needs no database server, no network listener, and no background daemon.
+`BNSqlite` is the Basic Next module for SQLite. Its native provider bundles
+the SQLite engine, which runs in the same process as your program.
 
-A query returns a table, and Basic Next already has a type for tables: `BNData.DataFrame` (Appendix I). So any module that imports `BNSqlite` must also import `BNData`:
+A query returns a `BNData.DataFrame`. Import `BNData` to name that type in
+the code that consumes the rows:
 
 ```basic
 IMPORT BNData AS Data
 IMPORT BNSqlite AS Sqlite
 ```
 
-If you forget `IMPORT BNData`, the compiler catches it during semantic analysis and reports diagnostic `E0450`. Why not import it automatically? Because Basic Next never adds names to your program behind your back. Every module a file depends on is listed at its top, so a reader can see the dependency, and so can you.
+Opening a connection and running statements through `Exec` require only the
+`BNSqlite` import.
 
 The normative language specification is [`language/0.7/bnsqlite.md`](https://github.com/cquintella/bnstd/blob/65788d37594c15264e1c07fd48f88b0a341b5709/language/0.7/bnsqlite.md).
 
@@ -302,14 +305,12 @@ When something goes wrong, the error tells you a great deal, if you read it. Eve
 
 Test `.Code` in your program, and show `.Message` and `.Cause` to the person who has to fix the problem. The rest of this section is a reference: for each error, what you see, why it happens, and what to do.
 
-### Compile-Time Semantic Error: E0450
+### Naming the Result of a Query
 
-* Symptom: Compiler flags `error[E0450]: companion module missing: module 'BNSqlite' requires 'IMPORT BNData'`.
-* Cause: `BNSqlite` returns tabular query outputs as `BNData.DataFrame` instances. Importing `BNSqlite` without importing `BNData` leaves the DataFrame type undefined in scope.
-* Resolution: Add `IMPORT BNData AS Data` (or any valid alias) before or alongside `IMPORT BNSqlite`.
+`Data.DataFrame` is unknown until you import `BNData AS Data`. Add the import
+in the file that declares a binding with the query result type:
 
 ```basic
-// Correct:
 IMPORT BNData AS Data
 IMPORT BNSqlite AS Sqlite
 ```

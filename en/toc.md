@@ -125,6 +125,7 @@ This edition teaches the 0.7 line of Basic Next and is checked against the 0.7.6
 - Derivatives
 - Vectors That Stand for Words
 - `BNString`
+- [Pieces of Text](11_standard_library.md#pieces-of-text)
 - `BNPallet`
 - Dates and Times
 - Other Modules
@@ -195,6 +196,7 @@ This edition teaches the 0.7 line of Basic Next and is checked against the 0.7.6
 - Appendix G: [`BNLog`](appendix_g_bnlog.md)
 - Appendix H: [`BNWeb`](appendix_h_bnweb.md)
 - Appendix I: [`BNData`](appendix_i_bndata.md)
+  - [Searching Pieces of Text](appendix_i_bndata.md#searching-pieces-of-text)
 - Appendix J: [`BNSqlite`](appendix_j_bnsqlite.md)
 - Appendix K: [`BNCrypto`](appendix_k_bncrypto.md)
 - Appendix L: [`BNFfi` (C Foreign Function Interface)](appendix_l_bnffi.md)
