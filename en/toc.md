@@ -198,6 +198,7 @@ This edition teaches the 0.7 line of Basic Next and is checked against the 0.7.6
 - Appendix I: [`BNData`](appendix_i_bndata.md)
   - [Searching Pieces of Text](appendix_i_bndata.md#searching-pieces-of-text)
 - Appendix J: [`BNSqlite`](appendix_j_bnsqlite.md)
+  - [Storing and Searching a DataFrame](appendix_j_bnsqlite.md#storing-and-searching-a-dataframe)
 - Appendix K: [`BNCrypto`](appendix_k_bncrypto.md)
 - Appendix L: [`BNFfi` (C Foreign Function Interface)](appendix_l_bnffi.md)
 - Appendix M: [`BNDispatch`](appendix_m_bndispatch.md)

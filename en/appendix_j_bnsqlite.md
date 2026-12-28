@@ -294,6 +294,27 @@ END IF
 
 ---
 
+## Storing and Searching a DataFrame
+
+The [complete search example](https://github.com/cquintella/bnstd/blob/main/examples/bndata_search.bn)
+takes a database path. It splits text, embeds the pieces, saves the frame,
+closes the database, and opens it again to find the closest piece. Pass a
+path for an example database because `SaveTable` replaces a table named
+`pieces` in that database.
+
+    bni run bndata_search.bn -- notes.sqlite
+
+In SQLite, a vector column is declared `VECTOR BLOB(n)`, where `n` is the
+number of coordinates. The bytes are little-endian `FLOAT32` values.
+BNSqlite retains the declared width when a query returns no rows. A
+database opened for read-only search needs the metadata created during
+vector use.
+
+The search compares vectors from one model. It returns the same cosine
+scores as `Data.Nearest` and reads full rows only for the results. A
+failed `SaveTable` or `AppendTable` rolls back that operation inside the
+caller's transaction.
+
 ## Common Errors, Causes, and Resolutions
 
 When something goes wrong, the error tells you a great deal, if you read it. Every runtime error returned by `BNSqlite` carries four fields:

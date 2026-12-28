@@ -213,6 +213,15 @@ region. If a row has missing text, both new cells are `NA`.
 returns a table with the original columns and a `score` column, highest
 cosine similarity first. Equal scores keep the order of the source table.
 Each vector column has a fixed size and stores its values as `FLOAT32`.
+### Keeping a Frame in SQLite
+
+A `Data.TableStore` holds named frames outside the program. With a
+BNSqlite connection, `SaveTable` creates or replaces a table,
+`AppendTable` adds rows of the same shape, and `LoadTable` restores the
+frame. `ColumnType` reports the declared type even when a column is empty.
+The store's `Nearest` searches the persisted vectors and returns the
+selected rows with their cosine scores.
+
 
 ---
 
