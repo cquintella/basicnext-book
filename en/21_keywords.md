@@ -691,18 +691,6 @@ These words run work on a `BNDispatch` queue and collect its result. Concurrency
 
 `AWAIT(handle, timeoutMs)` waits on a core `Task` or `Dispatch.Ticket` and yields `T OR Error` when the handle comes from a function declared `AS T OR Error`. Add `AS T` (`AWAIT(handle, timeoutMs) AS T`) when using `AWAIT` inside a larger expression, or write `AWAIT(handle, timeoutMs)` as a standalone statement to wait for completion. The timeout is an integer from 1 through 60,000 milliseconds. A later `AWAIT` of the same handle replays the stored success until `Close`.
 
-## Reserved words with no statement
-
-A language reserves some words before it uses them, so that a future version can give them a meaning without breaking programs that had used them as names.
-
-### PARALLEL
-
-`PARALLEL` is reserved and has no statement. It cannot be used as a name.
-
-### SYSTEM
-
-`SYSTEM` is reserved and has no statement. The command line is `HOST.Args`, which needs no `IMPORT`. `LEN(HOST.Args)` is the number of entries, including entry `0`.
-
 ## Diagnostics
 
 These are the codes named above, in the form `bni check` and `bni run` use.

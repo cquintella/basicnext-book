@@ -4,7 +4,7 @@
 
 Every program we have written so far does one thing at a time. It finishes one statement, then starts the next. That is easy to understand, but it can be wasteful. A web server that handles one client at a time makes everyone else wait in line. A program that downloads ten files one after another spends most of its time doing nothing, just waiting for the network. And a modern computer has several processors, most of which sit idle while our program uses only one.
 
-This chapter shows how a program can do several things at once. In Basic Next, this does not come from the core language. There are no *threads* in the language, and the word `PARALLEL` is reserved but has no meaning. Instead, concurrency comes from the `BNDispatch` module. A program creates a *queue* with a limited number of workers, submits named functions to it with `ASYNC`, and waits for each result with `AWAIT`. Every wait has a timeout, every queue has a size limit, and every failure arrives as an `Error`.
+This chapter shows how a program can do several things at once. In Basic Next, this does not come from the core language. There are no *threads* in the language. Instead, concurrency comes from the `BNDispatch` module. A program creates a *queue* with a limited number of workers, submits named functions to it with `ASYNC`, and waits for each result with `AWAIT`. Every wait has a timeout, every queue has a size limit, and every failure arrives as an `Error`.
 
 ```basic
 IMPORT BNDispatch AS Dispatch
