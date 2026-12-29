@@ -146,10 +146,10 @@ CONST OFFSET = -2.5        // FLOAT64
 CONST MASK = -0xFF         // INT32, value -255
 ```
 
-Inference applies to literals only. A specific width or signedness, an expression (including `-1 + 2`), a vector, or a special value such as `NULL` or `EOF` requires the type to be written:
+Inference applies to literals only. A specific width or signedness, a constant expression (such as `64 * 1024`, `1 SHL 16`, or `-1 + 2`), a vector, or a special value such as `NULL` or `EOF` requires the type to be written:
 
 ```basic
-CONST BUFFER_SIZE AS UINT32 = 4096
+CONST BUFFER_SIZE AS UINT32 = 64 * 1024
 CONST AREA AS INTEGER = 4 * 5
 ```
 
