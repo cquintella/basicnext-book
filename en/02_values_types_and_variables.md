@@ -146,10 +146,10 @@ CONST OFFSET = -2.5        // FLOAT64
 CONST MASK = -0xFF         // INT32, value -255
 ```
 
-Inference applies to literals only. A specific width or signedness, an expression (including `-1 + 2`), a vector, or a special value such as `NULL` or `EOF` requires the type to be written:
+Inference applies to literals only. A specific width or signedness, a constant expression (such as `64 * 1024`, `1 SHL 16`, or `-1 + 2`), a vector, or a special value such as `NULL` or `EOF` requires the type to be written:
 
 ```basic
-CONST BUFFER_SIZE AS UINT32 = 4096
+CONST BUFFER_SIZE AS UINT32 = 64 * 1024
 CONST AREA AS INTEGER = 4 * 5
 ```
 
@@ -210,13 +210,15 @@ error[NUMERIC_OVERFLOW]: Numeric overflow: Numeric overflow while converting 128
 
 Floating-point values follow IEEE 754, including the special values `NAN`, `INF`, and `-INF`. `NAN` is not equal to itself, so testing for it uses `IS NAN` rather than `=`.
 
+Integer literals can be written in decimal, hexadecimal (`0x` or `0X`), or binary (`0b` or `0B`); floating-point literals also accept decimal scientific notation (`1.5e-6`, `2E+3`). Single `_` separators may appear between digits in any numeric literal (`1_000_000`, `0xFF_FF`, `0b1010_0101`, `3.14_15`).
+
 ### `BOOLEAN`
 
 `BOOLEAN` has exactly two values, `TRUE` and `FALSE`, and no other type can stand in for it. In C, `0` means false and any other number means true; in Basic Next, a number is a number and a condition is a `BOOLEAN`. `PRINT` renders them as `TRUE` and `FALSE`. The consequences for conditions are the subject of [chapter 4](04_control_flow.md).
 
 ### `STRING`
 
-A `STRING` is a piece of text: an immutable sequence of Unicode scalar values (roughly, characters), written between double quotes. A literal cannot span a line break.
+A `STRING` is a piece of text: an immutable sequence of Unicode scalar values (roughly, characters), written between double quotes. A literal cannot span a line break; use the escape sequences `\"`, `\\`, `\n`, `\t`, and `\r` for quotes, backslashes, newlines, tabs, and carriage returns.
 
 `LEN(s)` gives the number of scalar values, and `s[i]` gives the scalar at a zero-based index as a `STRING` of length one. An index outside `0` through `LEN(s) - 1` raises `INDEX_OUT_OF_BOUNDS`.
 

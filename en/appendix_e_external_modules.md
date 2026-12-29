@@ -41,25 +41,28 @@ So a system-wide installation places the modules at, for example, `/usr/local/sh
 
 ## Native Members and `HOST.NativeHandle`
 
-A library module backed by native code declares its native operations as *bodyless* functions, methods, or constructors: a single header line with no body and no `END FUNCTION`. Its opaque native resource types are classes that extend `HOST.NativeHandle`:
+A library module backed by native code declares its native operations as empty-body functions, methods, or constructors (`0` statements before `END FUNCTION`). Its opaque native resource types are classes that extend `HOST.NativeHandle`:
 
 ```basic
 IMPORT HOST.NativeHandle AS NativeHandle
 
 EXPORT CLASS Counter EXTENDS NativeHandle
     PUBLIC FUNCTION CONSTRUCTOR(start AS INT64)
+    END FUNCTION
     PUBLIC FUNCTION Value() AS INT64
+    END FUNCTION
     PUBLIC FUNCTION Doubled() AS INT64
         RETURN SELF.Value() * 2
     END FUNCTION
 END CLASS
 
 EXPORT FUNCTION NativeAdd(a AS INTEGER, b AS INTEGER) AS INTEGER
+END FUNCTION
 ```
 
 Here `CONSTRUCTOR`, `Value`, and `NativeAdd` are implemented in native code, while `Doubled` is ordinary Basic Next built on top of them.
 
-A class extending `HOST.NativeHandle` declares no instance fields, no `STATIC` variables (`CONST`s are allowed), and no Basic Next `DESTRUCTOR`, because its state belongs to the native side. Its lifetime is still managed by ARC: the provider's destroy function runs when the last strong reference ends. Bodyless declarations are rejected anywhere other than a native handle class or a module whose binding descriptor names a native library, so a forgotten function body is never mistaken for native code.
+A class extending `HOST.NativeHandle` declares no instance fields, no `STATIC` variables (`CONST`s are allowed), and no Basic Next `DESTRUCTOR`, because its state belongs to the native side. Its lifetime is still managed by ARC: the provider's destroy function runs when the last strong reference ends. Every module and class `FUNCTION` closes with `END FUNCTION`, so a forgotten `END FUNCTION` is always an immediate syntax error.
 
 Dynamic loading of native libraries (in `bni run` and in executables built with `bnc --dynamic-libraries`), the `[host.libraries].native_roots` setting in `bnconfig.toml`, and the `LIBRARY_LOAD_REFUSED` safety checks are explained in full in [Chapter 18](18_native_libraries.md).
 
