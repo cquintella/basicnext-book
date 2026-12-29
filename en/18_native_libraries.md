@@ -23,30 +23,23 @@ The language itself adds no keywords for native libraries. That follows the prin
 
 There is one more important rule. Native code never gets a private copy of the Basic Next runtime. Whenever a native library needs to print to the console, create a `STRING`, manage a reference count, or open a file, it calls a function in a *host table* that is handed to it. So every service a native library uses goes through the same doorway as everything else, and both `bni` and a `bnc` executable apply the same security policy to it.
 
-## Bodyless Native Declarations
+## Native Declarations
 
 First, two terms. A *declaration* states the name and signature of an operation: what it is called, what it takes, what it returns. A *definition* also supplies its implementation, the code that does the work.
 
-In every module so far ([chapter 5](05_functions.md) and [chapter 9](09_classes_and_interfaces.md)), each function, method, and `CONSTRUCTOR` has been a definition that ends with `END FUNCTION`, even when its body is empty:
-
-```basic
-FUNCTION NoOp() AS VOID
-END FUNCTION
-```
-
-A **bodyless declaration** is just the header line, with no body and no `END FUNCTION`. In Basic Next, it means: "this operation exists, but its implementation lives in native code".
+Every function, method, and `CONSTRUCTOR` in Basic Next closes with `END FUNCTION` ([chapter 5](05_functions.md) and [chapter 9](09_classes_and_interfaces.md)). Inside a native library module (one with a `.binding` descriptor) or a class that extends `HOST.NativeHandle`, an **empty body** (`0` statements between the header and `END FUNCTION`) means: "this operation exists, and its implementation lives in native code":
 
 ```basic
 EXPORT FUNCTION NativeAdd(a AS INTEGER, b AS INTEGER) AS INTEGER
+END FUNCTION
 ```
 
-This is a clever use of something the language already had. No new keyword is needed: the *absence* of a body says "native". But because an accidentally missing body could otherwise slip through, the compiler is strict about where bodyless declarations may appear:
+No new keyword is needed, and every `FUNCTION` still closes cleanly with `END FUNCTION`. The rules are strict:
 
-* Inside a `CLASS` that extends `HOST.NativeHandle`, bodyless instance methods, `STATIC` methods, and `CONSTRUCTOR`s are native. Ordinary methods *with* a body are also allowed in the same class, so a module can wrap low-level native operations in friendlier Basic Next helpers.
-* Inside a module whose binding descriptor names a native library, bodyless class methods, `STATIC` methods, `CONSTRUCTOR`s, and module-level functions are native.
-* An `ASYNC FUNCTION` or a `DESTRUCTOR` can never be bodyless.
-
-Anywhere else, a bodyless declaration is almost certainly a mistake, a function whose body you forgot to write, and the compiler says so:
+* Inside a `CLASS` that extends `HOST.NativeHandle`, empty-body instance methods, `STATIC` methods, and `CONSTRUCTOR`s are native. Ordinary methods *with* statements before `END FUNCTION` are also allowed in the same class, so a module can wrap low-level native operations in friendlier Basic Next helpers (to write a Basic Next no-op `VOID` method or constructor in a native module, write an explicit `RETURN`).
+* Inside a module whose binding descriptor names a native library, empty-body class methods, `STATIC` methods, `CONSTRUCTOR`s, and module-level functions are native.
+* An `ASYNC FUNCTION` or a `DESTRUCTOR` can never be native.
+* Outside a native module or `HOST.NativeHandle` class, forgetting `END FUNCTION` is an immediate syntax error (`E0100`), and an empty body on a non-`VOID` function is rejected for its missing `RETURN`.
 
 <!-- bn-check: expect-error -->
 ```basic
@@ -57,16 +50,7 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-Running `bni check` on that file reports:
-
-```text
-error[INVALID_NATIVE_DECLARATION]: Invalid native declaration: bodyless declaration 'Helper' is valid only in a class extending HOST.NativeHandle or a module with a native archive
-  |
-1 | FUNCTION Helper(x AS INTEGER) AS INTEGER
-  | ^ invalid native declaration
-  = cause: bodyless declarations belong to a class extending HOST.NativeHandle or a module with a native archive, and native handle classes cannot declare fields, STATIC variables, or a BN DESTRUCTOR
-  = help: add a body and END FUNCTION, or follow the HOST.NativeHandle rules
-```
+Running `bni check` on that file reports a syntax error because `Helper` is missing `END FUNCTION`.
 
 ## Opaque Handles with `HOST.NativeHandle`
 
@@ -79,6 +63,7 @@ In Basic Next, an opaque native handle is a class that extends `HOST.NativeHandl
 ```basic
 EXPORT CLASS Counter EXTENDS HOST.NativeHandle
     PUBLIC FUNCTION Value() AS INT64
+    END FUNCTION
 END CLASS
 
 FUNCTION Start() AS VOID
@@ -103,6 +88,7 @@ IMPORT HOST.NativeHandle AS NativeHandle
 EXPORT CLASS Counter EXTENDS NativeHandle
     PRIVATE count AS INT64
     PUBLIC FUNCTION Value() AS INT64
+    END FUNCTION
 END CLASS
 
 FUNCTION Start() AS VOID
@@ -141,13 +127,16 @@ EXPORT CONST DEFAULT_STEP AS INT64 = 1
 
 EXPORT CLASS Counter EXTENDS NativeHandle
     PUBLIC FUNCTION CONSTRUCTOR(start AS INT64)
+    END FUNCTION
     PUBLIC FUNCTION Value() AS INT64
+    END FUNCTION
     PUBLIC FUNCTION Doubled() AS INT64
         RETURN SELF.Value() * 2
     END FUNCTION
 END CLASS
 
 EXPORT FUNCTION NativeAdd(a AS INTEGER, b AS INTEGER) AS INTEGER
+END FUNCTION
 ```
 
 A program imports and uses `DemoCounter` like any other module. Nothing at the call site reveals that native code is involved:
