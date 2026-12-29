@@ -202,7 +202,7 @@ END FUNCTION
 
 ## Operators written as words
 
-Precedence, loosest first, is `OR`, `XOR`, `AND`, `IS`, the comparisons, `SHL` and `SHR`, then `+` and `-`, then `*` `/` `DIV` `%`, then unary `NOT`. On `BOOLEAN`, `AND` and `OR` skip the right operand when the left operand already decides the result. `XOR` evaluates both sides. On integers the same four words are bitwise: `5 XOR 3` is `6`, and `NOT 0` is `-1`. Taught in [chapter 3](03_operators_and_conversions.md).
+Precedence, loosest first, is `OR`, `XOR`, `AND`, `=` and `<>`, `IS`, the comparisons, `SHL` and `SHR`, then `+` and `-`, then `*` `/` `DIV` `%`, then unary `NOT`. On `BOOLEAN`, `AND` and `OR` skip the right operand when the left operand already decides the result. `XOR` evaluates both sides. On integers the same four words are bitwise: `5 XOR 3` is `6`, and `NOT 0` is `-1`. Taught in [chapter 3](03_operators_and_conversions.md).
 
 ### AND
 
@@ -685,11 +685,11 @@ These words run work on a `BNDispatch` queue and collect its result. Concurrency
 
 ### ASYNC
 
-`ASYNC` also submits a task: `ASYNC queue Name(arguments)` yields `Dispatch.Ticket OR Error` from an explicitly typed `Dispatch.Queue`. The queue, the function, and the arguments are evaluated once, left to right. The declaration form is `ASYNC FUNCTION`. `BNDispatch` is imported; it is not built in.
+`ASYNC` also submits a task to the core runtime's built-in worker pool: `ASYNC(Name)` or `ASYNC(Name, arguments)` yields `Task OR Error`. The arguments are evaluated once, left to right. To submit to an explicitly typed `BNDispatch` queue, call `queue.Async(Name, arguments)`, which yields `Dispatch.Ticket OR Error`. The declaration form is `ASYNC FUNCTION`. `BNDispatch` is imported; it is not built in.
 
 ### AWAIT
 
-`AWAIT ticket(timeoutMs)` waits and yields `T OR Error` when the ticket comes from a function declared `AS T OR Error`. The timeout is an integer from 1 through 60,000 milliseconds. A later `AWAIT` of the same ticket replays the stored success until `Close`.
+`AWAIT(handle, timeoutMs)` waits on a core `Task` or `Dispatch.Ticket` and yields `T OR Error` when the handle comes from a function declared `AS T OR Error`. Add `AS T` (`AWAIT(handle, timeoutMs) AS T`) when using `AWAIT` inside a larger expression, or write `AWAIT(handle, timeoutMs)` as a standalone statement to wait for completion. The timeout is an integer from 1 through 60,000 milliseconds. A later `AWAIT` of the same handle replays the stored success until `Close`.
 
 ## Reserved words with no statement
 
