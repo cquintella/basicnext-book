@@ -56,7 +56,7 @@ Here are the three key ideas.
 * A **queue** is a group of *workers* that run tasks. You decide how many workers it has.
 * A **ticket** is what you get back when you submit a task. Like the ticket you get when you leave your coat at a cloakroom, you later hand it back to collect the result.
 
-`ASYNC queue Fn(args)` submits a task to a queue and returns a `Dispatch.Ticket OR Error`. `AWAIT ticket(timeoutMs)` waits for the task to finish, at most `timeoutMs` milliseconds, and gives back its `T OR Error`:
+`queue.Async(Fn, args)` submits a task to a queue and returns a `Dispatch.Ticket OR Error`. `AWAIT(ticket, timeoutMs)` waits for the task to finish, at most `timeoutMs` milliseconds, and gives back its `T OR Error`:
 
 ```basic
 IMPORT BNDispatch AS Dispatch
@@ -77,15 +77,15 @@ FUNCTION Start() AS INTEGER
         RETURN 1
     END IF
 
-    LET small AS Dispatch.Ticket OR Error = ASYNC queue SumTo(100)
-    LET large AS Dispatch.Ticket OR Error = ASYNC queue SumTo(10000)
+    LET small AS Dispatch.Ticket OR Error = queue.Async(SumTo, 100)
+    LET large AS Dispatch.Ticket OR Error = queue.Async(SumTo, 10000)
     IF small IS Error OR large IS Error THEN
         PRINT "submission failed"
         RETURN 1
     END IF
 
-    LET first AS INTEGER OR Error = AWAIT small(TIMEOUT_MS)
-    LET second AS INTEGER OR Error = AWAIT large(TIMEOUT_MS)
+    LET first AS INTEGER OR Error = AWAIT(small, TIMEOUT_MS)
+    LET second AS INTEGER OR Error = AWAIT(large, TIMEOUT_MS)
     IF first IS Error OR second IS Error THEN
         PRINT "a task failed"
         RETURN 1
@@ -105,8 +105,8 @@ END FUNCTION
 Let us follow what happens.
 
 1. `Queue.Concurrent(2)` creates a queue with two workers. (`Queue.Serial()` creates one with a single worker, so its tasks run one after another; `Queue.Auto()` creates one worker per available processor, as reported by `HOST.NumProcs` in [chapter 12](12_host.md).)
-2. Two tasks are submitted. `ASYNC` returns immediately, without waiting, so `Start` gets its two tickets right away while the workers start computing.
-3. `AWAIT small(TIMEOUT_MS)` waits until the first task is done and gives its result. `AWAIT large(...)` does the same for the second. The two tasks may well have run at the same time, one on each worker.
+2. Two tasks are submitted. `queue.Async` returns immediately, without waiting, so `Start` gets its two tickets right away while the workers start computing.
+3. `AWAIT(small, TIMEOUT_MS)` waits until the first task is done and gives its result. `AWAIT(large, TIMEOUT_MS)` does the same for the second. The two tasks may well have run at the same time, one on each worker.
 4. Finally, the tickets and the queue are closed. `queue.Close` cancels any work that has not started yet, and waits for running work to finish. Running work is never killed in the middle, because a task stopped halfway might leave things in a broken state.
 
 ### What a Task May Receive and Return
@@ -132,13 +132,13 @@ ASYNC FUNCTION Count(limit AS INTEGER) AS INTEGER OR Error
 END FUNCTION
 
 FUNCTION Start() AS VOID
-    LET task AS Task OR Error = ASYNC Count(3)
+    LET task AS Task OR Error = ASYNC(Count, 3)
     IF task IS Error THEN
         EPRINT "submission failed:", task.Message
         RETURN
     END IF
     PRINT "submitted"
-    LET result AS INTEGER OR Error = AWAIT task(5000)
+    LET result AS INTEGER OR Error = AWAIT(task, 5000)
     IF result IS Error THEN
         EPRINT "task failed:", result.Message
         RETURN
@@ -154,7 +154,7 @@ task warning: nothing to count past 3
 result: 3
 ```
 
-Notice that `ASYNC Count(3)` has no queue. Without a queue, the task goes to the runtime's own built-in pool of workers, with no import needed, and you get back the built-in `Task` handle instead of a `Dispatch.Ticket`. That is handy for simple cases.
+Notice that `ASYNC(Count, 3)` has no queue. Without a queue, the task goes to the runtime's own built-in pool of workers, with no import needed, and you get back the built-in `Task` handle instead of a `Dispatch.Ticket`. That is handy for simple cases.
 
 The output appears in a sensible order: "submitted" first, then the task's lines when `AWAIT` collects it. The rules are:
 
@@ -214,37 +214,37 @@ ASYNC FUNCTION Spin(limit AS INTEGER) AS INTEGER OR Error
 END FUNCTION
 
 FUNCTION Start() AS VOID
-    LET good AS Task OR Error = ASYNC Parse("abc")
-    LET bad AS Task OR Error = ASYNC Parse("")
-    LET broken AS Task OR Error = ASYNC LeftOver(10, 0)
-    LET halted AS Task OR Error = ASYNC Halt()
-    LET slow AS Task OR Error = ASYNC Spin(500000000)
+    LET good AS Task OR Error = ASYNC(Parse, "abc")
+    LET bad AS Task OR Error = ASYNC(Parse, "")
+    LET broken AS Task OR Error = ASYNC(LeftOver, 10, 0)
+    LET halted AS Task OR Error = ASYNC(Halt)
+    LET slow AS Task OR Error = ASYNC(Spin, 500000000)
     IF good IS Error OR bad IS Error OR broken IS Error OR halted IS Error OR slow IS Error THEN
         EPRINT "submission failed"
         RETURN
     END IF
 
-    LET a AS INTEGER OR Error = AWAIT good(5000)
+    LET a AS INTEGER OR Error = AWAIT(good, 5000)
     IF a IS INTEGER THEN
         PRINT "good:", a
     END IF
 
-    LET b AS INTEGER OR Error = AWAIT bad(5000)
+    LET b AS INTEGER OR Error = AWAIT(bad, 5000)
     IF b IS Error THEN
         PRINT "bad:", b.Domain, b.Code, b.Cause
     END IF
 
-    LET c AS INTEGER OR Error = AWAIT broken(5000)
+    LET c AS INTEGER OR Error = AWAIT(broken, 5000)
     IF c IS Error THEN
         PRINT "broken:", c.Domain, c.Code, c.Cause
     END IF
 
-    LET d AS INTEGER OR Error = AWAIT halted(5000)
+    LET d AS INTEGER OR Error = AWAIT(halted, 5000)
     IF d IS Error THEN
         PRINT "halted:", d.Domain, d.Code, d.Message
     END IF
 
-    LET e AS INTEGER OR Error = AWAIT slow(10)
+    LET e AS INTEGER OR Error = AWAIT(slow, 10)
     IF e IS Error THEN
         PRINT "slow:", e.Domain, e.Code, e.Message
     END IF
@@ -267,7 +267,7 @@ Four points deserve attention.
 
 **A run-time diagnostic in a task does not stop the program either.** In `Start`, a division by zero prints its diagnostic and ends the program. In a task, it ends only that task: the diagnostic names the file and line to fix, and `AWAIT` returns `TASK_FAILED`. As with `STOP`, no `DESTRUCTOR` runs, because the task's whole copy of the program is thrown away. This is a safety net, not a way to handle errors. A task that expects a bad value should test it and return an `Error` of its own.
 
-**A timeout does not cancel the task.** `AWAIT slow(10)` gives up waiting after 10 milliseconds, but the task keeps running in the background, because killing work in the middle could leave things half done. If you no longer need its result, cancel it with `ticket.Cancel()` (which works only if it has not started) or close its queue, which cancels everything still pending. Since a ticket keeps its result until it is closed, you can also simply `AWAIT` it again later with a longer timeout.
+**A timeout does not cancel the task.** `AWAIT(slow, 10)` gives up waiting after 10 milliseconds, but the task keeps running in the background, because killing work in the middle could leave things half done. If you no longer need its result, cancel it with `ticket.Cancel()` (which works only if it has not started) or close its queue, which cancels everything still pending. Since a ticket keeps its result until it is closed, you can also simply `AWAIT` it again later with a longer timeout.
 
 **The original error is not lost.** When a task returns an `Error`, `AWAIT` wraps it as `TASK_FAILED`, so you can always tell "the task failed" from "the waiting failed". The task's own error is kept in the `Cause`, and with a `Dispatch.Ticket`, `ticket.Error()` returns it unchanged, with its own `Domain` and `Code`.
 
@@ -304,14 +304,14 @@ FUNCTION Start() AS VOID
         PRINT "setup failed"
         RETURN
     END IF
-    LET a AS Dispatch.Ticket OR Error = ASYNC queue Report("a", lock)
-    LET b AS Dispatch.Ticket OR Error = ASYNC queue Report("b", lock)
+    LET a AS Dispatch.Ticket OR Error = queue.Async(Report, "a", lock)
+    LET b AS Dispatch.Ticket OR Error = queue.Async(Report, "b", lock)
     IF a IS Error OR b IS Error THEN
         PRINT "submission failed"
         RETURN
     END IF
-    LET first AS VOID OR Error = AWAIT a(TIMEOUT_MS)
-    LET second AS VOID OR Error = AWAIT b(TIMEOUT_MS)
+    LET first AS VOID OR Error = AWAIT(a, TIMEOUT_MS)
+    LET second AS VOID OR Error = AWAIT(b, TIMEOUT_MS)
     IF first IS Error OR second IS Error THEN
         PRINT "a task failed"
     END IF
@@ -355,7 +355,7 @@ The classes, their members, and the error codes are listed in [Appendix M](appen
 * **Concurrency** is about structure (tasks that overlap); **parallelism** is about execution (tasks running at the same instant).
 * Shared, changeable data leads to **race conditions**; locks prevent them but risk **deadlock**. The safest approach is to **share nothing**.
 * Basic Next has no threads. Concurrency comes from the `BNDispatch` module.
-* A **task** is a named `ASYNC FUNCTION` returning `T OR Error`. `ASYNC queue Fn(args)` submits it and returns a **ticket**; `AWAIT ticket(ms)` waits for its result.
+* A **task** is a named `ASYNC FUNCTION` returning `T OR Error`. `queue.Async(Fn, args)` submits it to a queue (returning a **ticket**) and `ASYNC(Fn, args)` submits it to the built-in worker pool (returning a `Task`); `AWAIT(handle, ms)` waits for its result.
 * Tasks run on **their own copy** of the program's state. Only simple values cross the boundary, plus the `BNDispatch` synchronization objects, which are shared on purpose.
 * A task's output is held and passed on when it is collected.
 * When a task fails, `AWAIT` returns an `Error` in the `CORE.Task` domain: `TIMEOUT`, `TASK_FAILED` (the task's own error is kept), or `STOPPED`, among others. A `STOP` or a run-time diagnostic in a task ends only that task.

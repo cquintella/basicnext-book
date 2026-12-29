@@ -48,8 +48,8 @@ The table below lists every operator in Basic Next. Operators near the top bind 
 | 5 | `+`, `-` | left |
 | 6 | `SHL`, `SHR` | left |
 | 7 | `<`, `<=`, `>`, `>=` | left |
-| 8 | `=`, `<>` | left |
-| 9 | `IS` | — |
+| 8 | `IS` | — |
+| 9 | `=`, `<>` | left |
 | 10 | `AND` | left |
 | 11 | `XOR` | left |
 | 12 (loosest) | `OR` | left |
