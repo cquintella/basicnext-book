@@ -64,6 +64,41 @@ There is a lot in this small program. Each piece is developed further in the res
 
 Why share objects instead of copying them? Because objects often represent things that have an *identity*: this particular bank account, this open file, this network connection. Copying a bank account would not create more money, and copying an open file would make no sense. When several parts of a program need to work with the same thing, they need to share it.
 
+### Passing a Value and Passing an Object
+
+The same difference appears when you call a function. In some languages, such as Visual Basic, you choose for each parameter whether it is passed *by value* (`ByVal`: the function gets the value) or *by reference* (`ByRef`: the function gets access to the caller's variable). In Basic Next there is no such choice to make at the parameter, because the *type* already decides it:
+
+```basic
+CLASS Counter
+    PUBLIC total AS INTEGER = 0
+
+    PUBLIC FUNCTION CONSTRUCTOR()
+    END FUNCTION
+END CLASS
+
+FUNCTION AddOne(n AS INTEGER) AS INTEGER
+    RETURN n + 1                      // a new value for the caller
+END FUNCTION
+
+FUNCTION Bump(counter AS Counter) AS VOID
+    counter.total = counter.total + 1    // changes the caller's object
+END FUNCTION
+
+FUNCTION Start() AS VOID
+    LET n AS INTEGER = 1
+    LET next AS INTEGER = AddOne(n)
+    PRINT n, next                     // 1 2
+
+    LET counter AS Counter = NEW Counter()
+    Bump(counter)
+    PRINT counter.total               // 1
+END FUNCTION
+```
+
+A number, a `STRING`, a vector, or a struct is passed **by value**. `AddOne` cannot change the `n` of `Start`; it returns a new value, and the caller decides what to do with it. An object is passed as a **reference**: `counter` in `Bump` and `counter` in `Start` are the same object, so the change is seen by both. A `POINTER TO T[]` ([chapter 10](10_memory.md)) also works this way: the function writes to the caller's region.
+
+In both cases the parameter itself is constant, as [chapter 5](05_functions.md#parameters-are-constant) explained. `Bump` may change a field of the object, but `counter = NEW Counter()` inside it would be a `TYPE_MISMATCH`: a function can change an object it receives, never which object the caller holds.
+
 ### A Method Is a Function
 
 Basic Next has no separate keyword for methods. A method is written with `FUNCTION`, with the same parameters, return type, `RETURN`, and `END FUNCTION` as the functions in [chapter 5](05_functions.md), and everything said there about parameters and return analysis still applies.

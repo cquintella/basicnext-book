@@ -103,6 +103,7 @@ Writing `n = n * 2` inside `Twice` is an error:
 
 ```
 error[TYPE_MISMATCH]: Type mismatch: Expected mutable binding, but found parameter 'n' (parameters are constant) in assignment target.
+  = help: copy the parameter into a local and change the copy: LET copy AS INT32 = n
 ```
 
 Why this rule? Consider a long function with a parameter called `limit`. Halfway down you see `IF count > limit`. With this rule you know, without reading anything else, that `limit` still holds exactly what the caller passed in. In languages without the rule, you would have to scan every line above to make sure nobody changed it. The rule also matters for objects and memory, as [chapter 10](10_memory.md) explains.
@@ -110,6 +111,8 @@ Why this rule? Consider a long function with a parameter called `limit`. Halfway
 > **Design note: constant parameters and *local reasoning***
 >
 > The idea behind this rule appears again and again in Basic Next. It is called *local reasoning*: you should be able to understand a piece of code by reading that piece, without hunting through the rest of the program. A parameter that may be reassigned breaks local reasoning, because its meaning at line 40 depends on everything between line 1 and line 39. A constant parameter keeps it: its meaning is fixed at the first line and stays fixed. Declaring a separate local for the changing value costs one line and gives the changing value its own, honest name.
+
+What about a function that has to change something of its caller? Objects make that possible, and [chapter 9](09_classes_and_interfaces.md#passing-a-value-and-passing-an-object) shows how, next to the passing by value and by reference of other languages.
 
 ## Guard Clauses Instead of Nesting
 
