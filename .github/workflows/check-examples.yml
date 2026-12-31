@@ -1,6 +1,5 @@
 # Checks the examples with the bni of the main branch of BasicNext, which the
-# book follows. The standard libraries are not in that repository: the examples
-# that import one are listed as NOT CHECKED in the log.
+# book follows, and the modules of the main branch of bnstd.
 name: check-examples
 on: [push, pull_request]
 permissions:
@@ -17,14 +16,20 @@ jobs:
           repository: cquintella/BasicNext
           ref: main
           path: basicnext
+      - name: Fetch the standard libraries
+        uses: actions/checkout@v4
+        with:
+          repository: cquintella/bnstd
+          ref: main
+          path: bnstd
       - name: Build bni
         working-directory: basicnext
         run: |
           git log -1 --format='BasicNext %h %s'
+          git -C ../bnstd log -1 --format="bnstd %h %s"
           cargo build --locked -p bni
       - name: Check every complete example
         run: scripts/check-examples.sh
         env:
           BNI: ${{ github.workspace }}/basicnext/target/debug/bni
-          BN_STDLIB: ${{ github.workspace }}/basicnext/modules/bn
-          BN_CORE_ONLY: "1"
+          BN_STDLIB: ${{ github.workspace }}/bnstd/modules/bn
