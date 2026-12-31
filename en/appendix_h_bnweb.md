@@ -204,96 +204,32 @@ FUNCTION ConfigureStatic(server AS Web.Server) AS VOID
 END FUNCTION
 ```
 
-## HTML Scraping and Network Access Control (ACL)
+## HTML Scraping
 
-`BNWeb` also has two small helpers. `Web.Scraper` extracts text from an HTML document, which is useful when you read a web page from a program. `Web.ACL` (access control list) decides whether a client address is allowed, based on network blocks written in CIDR notation: `192.168.0.0/16` means "every address that starts with 192.168".
+`Web.Scraper` extracts text from an HTML document, which is useful when you read a web page from a program.
 
 ```basic
 IMPORT BNWeb AS Web
-IMPORT HOST.Net AS Net
 
 FUNCTION Start() AS VOID
     LET scraper AS Web.Scraper = NEW Web.Scraper("<title>Overview</title><div>Content</div>")
     PRINT "Title:", scraper.Text("title")
     PRINT "Div:", scraper.Text("div")
-
-    LET acl AS Web.ACL = NEW Web.ACL()
-    LET privateRange AS Net.CIDR OR Error = Net.CIDR.Parse("192.168.0.0/16")
-    IF privateRange IS Error THEN
-        PRINT "invalid CIDR"
-        RETURN
-    END IF
-    IF acl.Deny(privateRange) IS Error THEN
-        PRINT "failed to register subnet rule"
-        RETURN
-    END IF
-
-    LET clientIp AS Net.Address OR Error = Net.Address.Parse("192.168.1.100")
-    IF clientIp IS Error THEN
-        PRINT "invalid address"
-        RETURN
-    END IF
-    LET isDenied AS BOOLEAN OR Error = acl.Check(clientIp)
-    IF isDenied IS Error THEN
-        PRINT "ACL check failed"
-        RETURN
-    END IF
-    PRINT "Access denied:", isDenied
-END FUNCTION
-```
-
-## Egress Policies: Where a Client May Connect
-
-A program that fetches URLs it did not write itself, such as links in a document or addresses a user typed, should not be able to reach every machine on the network. If it could, an attacker might give it the address of an internal admin page or of a cloud metadata service and use your server as a door into your private network. This attack is called *server-side request forgery* (SSRF).
-
-An *egress policy* is the list of places a client may connect to. (Egress means "going out".) This program allows HTTPS to one network only, then asks for an address outside it, then builds a policy with a bad setting:
-
-```basic
-IMPORT BNWeb AS Web
-
-FUNCTION Start() AS VOID
-    // HTTPS only, to one public network, on port 443,
-    // following at most 2 redirects, 10 seconds in all.
-    LET policy AS Web.EgressPolicy OR Error = Web.EgressPolicy.New("https", "93.184.215.0/24", "443", 2, 10000)
-    IF policy IS Error THEN
-        PRINT "invalid policy:", policy.Message
-        RETURN
-    END IF
-    LET client AS Web.Client = NEW Web.Client()
-    LET outside AS Web.Response OR Error = client.RequestWithPolicy("GET", "https://1.1.1.1/", "", policy)
-    IF outside IS Error THEN
-        PRINT "outside the policy:", outside.Code = Web.EGRESS_DENIED
-    END IF
-    LET broken AS Web.EgressPolicy OR Error = Web.EgressPolicy.New("https", "93.184.215.0/24", "443", -1, 10000)
-    IF broken IS Error THEN
-        PRINT "invalid setting:", broken.Code = Web.INVALID_ARGUMENT
-    END IF
 END FUNCTION
 ```
 
 ```text
-outside the policy: TRUE
-invalid setting: TRUE
+Title: Overview
+Div: Content
 ```
 
-The request to `1.1.1.1` is refused before any connection is opened.
+## Where a Client May Connect
 
-`Web.EgressPolicy.New(schemes, cidrs, ports, maxRedirects, totalDeadlineMs)` takes five arguments:
+`Client.Request` connects to any address its URL names, `127.0.0.1` and the private networks included. That is what you want when the program talks to your own servers. It is a danger when the URL comes from someone else, such as a link in a document or an address a user typed. An attacker might give the program the address of an internal admin page or of a cloud metadata service, and use your server as a door into your private network. This attack is called *server-side request forgery* (SSRF).
 
-- `schemes`: the URL schemes allowed, separated by commas: `"https"`, or `"http,https"`.
-- `cidrs`: the networks allowed, as CIDR blocks separated by commas, IPv4 or IPv6: `"93.184.215.0/24,2606:2800::/32"`. A request is allowed when one address its host name resolves to is in one of the blocks.
-- `ports`: the ports allowed, separated by commas, from 1 to 65535: `"443"`, or `"80,443"`.
-- `maxRedirects`: how many redirects the client follows, from 0 to 10. With 0 it follows none, and a redirect answer is an error.
-- `totalDeadlineMs`: the time the whole request may take, redirects included, from 1 to 600000 milliseconds.
+`BNWeb` has no setting that limits where a client connects: that is the work of the operating system's firewall. If your program fetches URLs it did not write, block its way to loopback, private and metadata addresses there, for the user or the machine it runs as.
 
-Each list holds at most 64 items. An empty `cidrs` or `ports` list allows nothing. A setting outside these rules does not stop the program: `New` returns an `Error` with `Web.INVALID_ARGUMENT`, as the last lines of the example show.
-
-Pass the policy to `RequestWithPolicy` instead of calling `Request`. A request outside the policy returns `Web.EGRESS_DENIED`. `Request` uses no lists, follows at most 10 redirects, and gives the whole request 120000 milliseconds.
-
-When `cidrs` is configured, only addresses within those CIDR blocks are contacted; without an egress policy, `Client.Request` connects to any resolved destination.
-
-> **Design note: why does the policy count redirects and check every address?**
-> A redirect is the server saying "go over there instead". An attacker who cannot give you a forbidden address directly can give you an allowed one that redirects to it, or a host name that resolves to a private address. That is why the policy is checked on the resolved address, and again on every redirect, and why the number of redirects and the total time are limited. An empty list allows nothing because a security rule should fail *closed*: if you forget to fill it in, the program refuses, instead of quietly allowing everything.
+A check inside the program, such as a list of host names it accepts, is a good second barrier, but not enough alone. A host name can resolve to a private address, and an accepted server can answer with a redirect to another host, which the client follows, up to 10 times.
 
 ## HTTPS Clients and Trusted Certificates
 
@@ -335,7 +271,7 @@ The client trusts these certificates, and no others:
 
 "The program's directory" is the directory of the `.bn` file you run with `bni`, and the directory of the executable that `bnc` built. The variables `SSL_CERT_FILE` and `SSL_CERT_DIR` that other tools read do not change what a Basic Next program trusts.
 
-An extra file is never skipped. If `BN_CA_FILE` names a file that cannot be read, or the chosen file holds no valid certificate, the request fails with `Web.HTTP_FAILED` before any name is resolved. Why so strict? If a broken CA file were silently ignored, the program would keep working against public servers and fail mysteriously against the one server you configured it for, or worse, you would believe a trust setting was active when it was not. Failing loudly puts the error where the mistake is. This program sends a request to a loopback address:
+An extra file is never skipped. If `BN_CA_FILE` names a file that cannot be read, or the chosen file holds no valid certificate, the request fails with `Web.HTTP_FAILED` before any name is resolved. Why so strict? If a broken CA file were silently ignored, the program would keep working against public servers and fail mysteriously against the one server you configured it for, or worse, you would believe a trust setting was active when it was not. Failing loudly puts the error where the mistake is. This program sends a request to its own machine, where no HTTPS server is running:
 
 ```basic
 IMPORT BNWeb AS Web
@@ -351,7 +287,7 @@ FUNCTION Start() AS VOID
 END FUNCTION
 ```
 
-Run as it is, the trusted certificates are fine and the client then refuses the loopback destination, which is `Web.EGRESS_DENIED`:
+Run as it is, the trusted certificates are fine, so the client goes on and tries to connect. Nobody answers, which is another error, `Web.CONNECTION_FAILED`:
 
 ```text
 HTTP failure: FALSE
@@ -362,8 +298,6 @@ Run with `BN_CA_FILE=/etc/bn/missing-ca.pem`, the missing file stops the request
 ```text
 HTTP failure: TRUE
 ```
-
-The client refuses loopback and private-network destinations whatever the certificates, so the server must have a public address.
 
 ---
 
