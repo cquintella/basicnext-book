@@ -189,9 +189,76 @@ The loop variable is declared with a type, just like in a counted `FOR`. It hold
 error[TYPE_MISMATCH]: Type mismatch: Expected mutable binding, but found CONST 'name' in assignment target.
 ```
 
-On a vector with several dimensions, `FOR EACH` visits every element, row by row (this order is called *row-major*). An `INTEGER[2][3]` gives you its six integers, the whole first row before the second. `FOR EACH` also walks through the characters of a `STRING`, giving you each one as a `STRING` of length one. In this version of the language it does not yet accept an open parameter; walk those by index, as `Sum` does.
+On a vector with several dimensions, `FOR EACH` visits every element, row by row (this order is called *row-major*). An `INTEGER[2][3]` gives you its six integers, the whole first row before the second. `FOR EACH` also walks through the characters of a `STRING`, giving you each one as a `STRING` of length one.
 
 Prefer `FOR EACH` whenever you do not need the index. It says what you mean directly, "for every name", and it cannot go out of bounds, because there is no index to get wrong.
+
+### Empty Vectors
+
+A vector with no elements at all is called an *empty* vector. Its length is `0`. Most modern languages have one, and it plays the same role that zero plays among the numbers: it lets "none" be an ordinary answer instead of a special case.
+
+Nobody needs to write `INTEGER[0]` very often. Empty vectors appear because a length can be computed, and the data decides what it is. A search may find nothing. A file may have no lines. A class may have no student below the passing grade. Here is that last case:
+
+```basic
+FUNCTION CountBelow(grades AS FLOAT[], limit AS FLOAT) AS INTEGER
+    LET found AS INTEGER = 0
+    FOR index AS INTEGER = 0 TO LEN(grades) - 1
+        IF grades[index] < limit THEN
+            found += 1
+        END IF
+    END FOR
+    RETURN found
+END FUNCTION
+
+FUNCTION ShowBelow(grades AS FLOAT[], limit AS FLOAT) AS VOID
+    LET low AS FLOAT[CountBelow(grades, limit)]
+    LET next AS INTEGER = 0
+    FOR index AS INTEGER = 0 TO LEN(grades) - 1
+        IF grades[index] < limit THEN
+            low[next] = grades[index]
+            next += 1
+        END IF
+    END FOR
+
+    PRINT "found:", LEN(low)
+    FOR EACH grade IN low
+        PRINT "  ", grade
+    END FOR
+END FUNCTION
+
+FUNCTION Start() AS VOID
+    LET grades AS FLOAT[4] = [7.5, 4.0, 9.0, 3.5]
+    ShowBelow(grades, 5.0)
+    ShowBelow(grades, 2.0)
+END FUNCTION
+```
+
+The program prints:
+
+```
+found: 2
+   4.0
+   3.5
+found: 0
+```
+
+In the second call, `CountBelow` returns `0`, so `low` is declared as a `FLOAT[0]`. Nothing in `ShowBelow` prepares for that, and nothing has to. `LEN(low)` is `0`, and a `FOR EACH` over an empty vector runs its body zero times. The same code gives the right answer for many grades, for one, and for none.
+
+Suppose a length of zero were an error. Every declaration with a computed length would then need an `IF` before it, and a program whose author forgot one would work for months, until the first day the search found nothing.
+
+An empty vector is safe to use because it has no element to reach. Every index is outside it, so even `low[0]` stops the program:
+
+```
+error[INDEX_OUT_OF_BOUNDS]: Index out of bounds: Index 0 is outside vector (bound: 0).
+```
+
+Some operations do have no answer for an empty vector: there is no largest element among none, and an average would divide by zero. That is a rule of the operation, not of the vector. A function that computes one of these must test `LEN` first and decide what to return.
+
+Do not confuse an empty vector with a missing one. "The list has no items" and "there is no list" are different facts, and [chapter 7](07_alternatives_and_errors.md) shows how a type can say the second, with `NULL`.
+
+> **Design note: is a vector of length zero normal?**
+>
+> Standard C does not allow an array of length 0, and an array in C does not know its own length. In languages where the length travels with the data, such as Java, Go, Rust, Swift, and Python, an empty array or list is an ordinary value. Basic Next belongs to this second group. Only a *negative* length has no meaning, and it stops the program with `INVALID_VECTOR_DIMENSION`.
 
 ## Measuring: `LEN` and `SIZEOF`
 
@@ -419,13 +486,13 @@ Look closely at the final guard. If the sentinel were the very first reading, `a
 | --- | --- |
 | `TYPE_MISMATCH` | A vector literal element or length does not match the declared type; a vector argument has the wrong length; a structure literal has fewer elements than fields; a `FOR EACH` variable, a string index, or an element of a vector parameter is assigned; a destructuring `LET` has the wrong number of bindings. |
 | `INDEX_OUT_OF_BOUNDS` | A vector or string index is outside `0` through the length minus one. |
-| `INVALID_VECTOR_DIMENSION` | A dimension computed at run time is negative. |
+| `INVALID_VECTOR_DIMENSION` | A dimension computed at run time is negative. Zero is allowed: the vector is empty. |
 | `DUPLICATE_NAME` | A destructuring `LET` repeats a name or reuses one already declared. |
 | `E0101` | Destructuring brackets are written on the left of an ordinary assignment. |
 
 ## Summary
 
-* A **vector** holds a fixed number of values of one type, numbered from 0. Its length is part of its type, and every index is checked while the program runs.
+* A **vector** holds a fixed number of values of one type, numbered from 0. Its length is part of its type, and every index is checked while the program runs. The length may be zero, and an empty vector needs no special treatment.
 * A **structure** holds named fields of different types, and nothing else: no methods, no hidden parts.
 * Both are **value types**. Assignment and parameter passing copy them, so two variables never share elements. A function that "changes" one returns a new value.
 * An **open parameter** (`INTEGER[]`) accepts a vector of any length, and is safe to pass without copying because parameters are constant.
