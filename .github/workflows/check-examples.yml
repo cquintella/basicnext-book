@@ -1,17 +1,30 @@
+# Checks the examples with the bni of the main branch of BasicNext, which the
+# book follows. The standard libraries are not in that repository: the examples
+# that import one are listed as NOT CHECKED in the log.
 name: check-examples
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
-    env:
-      BN_VERSION: v0.6.14
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch bni and the standard library
+      - name: Fetch the toolchain source
+        uses: actions/checkout@v4
+        with:
+          repository: cquintella/BasicNext
+          ref: main
+          path: basicnext
+      - name: Build bni
+        working-directory: basicnext
         run: |
-          curl -fsSL -o bni "https://github.com/cquintella/BasicNext/releases/download/${BN_VERSION}/bni-linux-x86_64"
-          chmod +x bni
-          curl -fsSL "https://github.com/cquintella/BasicNext/archive/refs/tags/${BN_VERSION}.tar.gz" | tar xz
-          echo "BN_STDLIB=$PWD/$(ls -d BasicNext-*)/modules/bn" >> "$GITHUB_ENV"
+          git log -1 --format='BasicNext %h %s'
+          cargo build --locked -p bni
       - name: Check every complete example
-        run: BNI=$PWD/bni scripts/check-examples.sh
+        run: scripts/check-examples.sh
+        env:
+          BNI: ${{ github.workspace }}/basicnext/target/debug/bni
+          BN_STDLIB: ${{ github.workspace }}/basicnext/modules/bn
+          BN_CORE_ONLY: "1"
