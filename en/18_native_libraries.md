@@ -240,7 +240,7 @@ For each library `<name>`, the loader looks for the platform's shared-object fil
 
 `BN_HOME` only locates `.bn` modules, and never selects a shared object.
 
-To allow more directories besides the native home, add a `[host.libraries]` table to `bnconfig.toml` (found in the working directory, or through `BN_HOST_CONFIG`, as in [chapter 12](12_host.md)):
+To allow more directories besides the native home, add a `[host.libraries]` table to `bnconfig.toml` (selected with `BN_HOST_CONFIG`, as in [chapter 12](12_host.md)):
 
 ```toml
 [host.libraries]
@@ -250,7 +250,7 @@ native_roots = ["providers", "/opt/example/bn-providers"]
 Relative entries are resolved from the directory that contains the `bnconfig.toml` file. If `[host.libraries]` is not a table, or any entry of `native_roots` is not a nonempty string, does not exist, is not a directory, or is a symbolic link (or a Windows reparse point), the program stops before `Start` with `CONFIG_INVALID` and exit status 2, on both backends:
 
 ```text
-error[CONFIG_INVALID]: invalid HOST configuration "/path/to/bnconfig.toml": invalid value for host.libraries.native_roots
+error[CONFIG_INVALID]: invalid configuration "/path/to/bnconfig.toml": invalid value for host.libraries.native_roots
 ```
 
 ### Refusals Before Any Code Runs

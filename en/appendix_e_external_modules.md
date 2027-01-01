@@ -24,7 +24,7 @@ When the toolchain meets an `IMPORT`, it looks for the module in one ordered lis
 1. the directory of the entry file;
 2. the `modules/` subdirectory of that directory, if present;
 3. the standard library (`modules/bn` in the installation, or the one named by the `BN_HOME` environment variable);
-4. the directories in the `module_path` array of `config.toml`;
+4. the directories in the `module_path` array of `bnconfig.toml`, when you select that file;
 5. the directories given with `--module-path`, in command-line order.
 
 The same list is used by `bni check`, `bni run`, `bni eval`, and `bnc`. [Chapter 8](08_modules.md#where-the-toolchain-looks-the-module-search-path) explains it with examples.

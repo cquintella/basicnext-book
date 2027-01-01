@@ -191,7 +191,7 @@ When the toolchain meets an `IMPORT`, it must find the file. It looks through an
 1. the directory of the entry file;
 2. the `modules/` subdirectory of that directory, if it exists;
 3. the standard library (`modules/bn` in the installation, or the one named by the `BN_HOME` environment variable);
-4. the directories listed in the `module_path` array of `config.toml`;
+4. the directories listed in the `module_path` array of `bnconfig.toml`, when you select that file;
 5. the directories given with `--module-path`, in the order they appear on the command line.
 
 Because the list starts at the entry file, not at the importing file, an import inside `geo/area.bn` that wants its neighbour `geo/util.bn` must write `IMPORT geo.util AS Util`, not `IMPORT util AS Util`. This may feel odd at first, but it means every path in a program is spelled the same way everywhere, so you can copy an import from one file to another and it still works.
@@ -203,13 +203,17 @@ bni run --module-path ../shared --module-path vendor/bn main.bn
 bnc --module-path ../shared main.bn -o main
 ```
 
-or once for the whole project, in `config.toml`. A relative path there is taken from the directory that contains the `config.toml` file:
+or once for the whole project, in `bnconfig.toml`. A relative path there is taken from the directory that contains the file:
 
 ```toml
 module_path = ["../shared", "vendor/bn"]
 ```
 
-The toolchain uses the `config.toml` in the current directory, or else the one next to the executable, or the file you name with `--config <file>`.
+The toolchain does not look for this file by itself. Name it with `--config <file>`, or set the environment variable `BN_HOST_CONFIG` to its path once for the whole session:
+
+```sh
+bni run --config bnconfig.toml main.bn
+```
 
 Since the list is searched in order, a file in the entry directory *shadows* (hides) a file with the same name further down the list. If you name your own module `BNMath.bn`, you will get yours instead of the standard one. Keep library names distinct.
 

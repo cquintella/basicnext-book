@@ -426,7 +426,7 @@ With `USER` set to `ana`, the program prints `Current user: ana`; without it, `U
 
 Programs often need settings that an operator, not the programmer, decides: a project name, a server address, a feature switch. A *configuration registry* stores such named values outside the program. In Basic Next, they are strings in the `[registry]` table of the HOST configuration file.
 
-Put the following in `bnconfig.toml` in the working directory. (To use a different file, set the environment variable `BN_HOST_CONFIG` to its path before running the program.)
+Put the following in a file named `bnconfig.toml`, and set the environment variable `BN_HOST_CONFIG` to its path before running the program. With `bni run` you can also name it with `--config bnconfig.toml`. A file that is not named in one of these two ways is not read.
 
 ```toml
 [registry]
@@ -448,7 +448,7 @@ END FUNCTION
 
 The program prints `Basic Next`. The dot is part of the key `project.name`, which is why the key is in quotes in the TOML file. Keys are case-sensitive, and values are always strings, possibly empty.
 
-Writing to the registry is more sensitive than reading, so it must be switched on explicitly. To use `Set`, set `BN_HOST_CONFIG` to the explicit path of the file and add this table to it. The host's file-system policy must also permit the write.
+Writing to the registry is more sensitive than reading, so it must be switched on explicitly. To use `Set`, add this table to the same file. The host's file-system policy must also permit the write.
 
 ```toml
 [host.registry]
