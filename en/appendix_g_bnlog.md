@@ -85,6 +85,33 @@ UDP is fire-and-forget: fast, but a record can be lost without anyone knowing. T
 
 `ToPipe` cannot fail, so it returns a plain `Logger`. The file and network factories return `Logger OR Error`, because opening a file or connecting to a server can fail. As everywhere in Basic Next, handle write and close errors where they occur, not somewhere far away.
 
+### How long a record can be
+
+BNLog limits the size of each record, so a huge message logged by mistake, such as a whole file, cannot flood the log. The limit is 65,536 bytes. This program makes a message twice as long and measures the record:
+
+```basic
+IMPORT BNLog AS Log
+
+FUNCTION Start() AS VOID
+    LET message AS STRING = "x"
+    FOR i = 1 TO 17
+        message = message + message
+    END FOR
+    LET record AS STRING = Log.FormatSyslog(Log.Level.INFO, "2026-03-01T12:00:00Z", "web01", "shop", message)
+    PRINT SIZEOF(message), SIZEOF(record)
+END FUNCTION
+```
+
+```text
+131072 65536
+```
+
+The record stops at the limit and the rest of the message is left out, without an error. BNLog never cuts in the middle of a character. The limit counts bytes and not characters, so a text with accents or emoji reaches it sooner.
+
+Over UDP the limit is a little smaller: `ToSyslogUDP` cuts each record at 65,507 bytes. The record travels in one datagram, and that is the most an IPv4 datagram can carry. Some systems allow even less. macOS, for example, refuses datagrams above 9,216 bytes unless its settings are changed. The record is then not sent, and the call returns an `Error`. If your messages can be long, prefer `ToSyslogTCP`, or keep the message short and store the large content somewhere else.
+
+Over TCP a record can also be cut by a failure: if the receiver stops reading, a write may fail after part of the record was sent. The call returns an `Error`, and BNLog starts the next record on a new line, so the two never mix.
+
 ---
 
 [Next: Appendix H: BNWeb →](appendix_h_bnweb.md)
