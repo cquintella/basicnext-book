@@ -282,7 +282,7 @@ error[DOUBLE_RELEASE]: Value was released more than once: binding was already re
 
 ## Regions and Pointers
 
-A vector's length is fixed by its type ([chapter 6](06_vectors_strings_and_structs.md)). But sometimes you only learn the length while the program runs: the size of a file, or a number typed by the user. For these cases, the program allocates a *region*. `NEW T[n]` reserves `n` elements of type `T` and gives back a `POINTER TO T[]`. Indexing and `LEN` work on a pointer just as they do on a vector, and every index is still checked against the region's length:
+A vector's length is fixed by its type ([chapter 6](06_vectors_strings_and_structs.md)). But sometimes you only learn the length while the program runs: the size of a file, or a number typed by the user. For these cases, the program allocates a *region*. `NEW T[n]` reserves `n` elements of type `T` and gives back a `POINTER TO T[]`. `T` is a numeric type or `STRING`, and every element starts with its default: `0`, or an empty text. Indexing and `LEN` work on a pointer just as they do on a vector, and every index is still checked against the region's length:
 
 ```basic
 FUNCTION Start() AS VOID

@@ -376,7 +376,7 @@ Paths are compared part by part, not as text. So `/data2/file` is *not* inside `
 
 ### Narrowing at Run Time
 
-When you compile with `bnc`, the sandbox is recorded inside the program as an upper limit on its authority. Whoever runs the program, the *operator*, can narrow its access further, but never widen it, by placing a policy in `bnconfig.toml` in the working directory:
+When you compile with `bnc`, the sandbox is recorded inside the program as an upper limit on its authority. Whoever runs the program, the *operator*, can narrow its access further, but never widen it, by writing a policy in a file, by convention `bnconfig.toml`, and setting the environment variable `BN_HOST_CONFIG` to its path:
 
 ```toml
 [host.filesystem]
@@ -391,7 +391,7 @@ mode = "read-only"
 | sandboxed | not set | only the declared roots |
 | sandboxed | `deny` | no file access |
 
-The same file applies to `bni run`. To use a different file, set `BN_HOST_CONFIG` to its path before running the program. A malformed file, or a mode the runtime does not recognise, stops the program before `Start` with `CONFIG_INVALID` and exit status 2. It never falls back to "no restrictions".
+The same file applies to `bni run`, which also accepts `--config <file>`. A policy file that nobody names is not read, even in the working directory, so check that the variable is set where the program runs. A malformed file, or a mode the runtime does not recognise, stops the program before `Start` with `CONFIG_INVALID` and exit status 2. It never falls back to "no restrictions".
 
 Closing a file that is already open always remains possible, even after the policy has been narrowed. A denied operation should never prevent a program from cleaning up.
 
