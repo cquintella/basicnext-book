@@ -52,7 +52,7 @@ Basic Next is designed on this principle:
 
 Here are the three key ideas.
 
-* A **task** is a function declared with `ASYNC FUNCTION`. Its result type is always `T OR Error`, because running work in the background can always fail.
+* A **task** is a call of a function that runs on its own, while the rest of the program goes on. The function is an ordinary `FUNCTION`: nothing in its declaration changes, and submitting it is what makes the task. Collecting its result always gives `T OR Error`, because running work in the background can always fail.
 * A **queue** is a group of *workers* that run tasks. You decide how many workers it has.
 * A **ticket** is what you get back when you submit a task. Like the ticket you get when you leave your coat at a cloakroom, you later hand it back to collect the result.
 
@@ -61,7 +61,7 @@ Here are the three key ideas.
 ```basic
 IMPORT BNDispatch AS Dispatch
 
-ASYNC FUNCTION SumTo(limit AS INTEGER) AS INTEGER OR Error
+FUNCTION SumTo(limit AS INTEGER) AS INTEGER OR Error
     LET total AS INTEGER = 0
     FOR n AS INTEGER = 1 TO limit
         total += n
@@ -125,7 +125,7 @@ A task must also be a *named* function. There are no closures to submit ([chapte
 A task may print. But since it shares nothing with the code that submitted it, not even the output stream, what it writes with `PRINT` and `EPRINT` is held back and passed on to the program's real output when an `AWAIT` collects the task:
 
 ```basic
-ASYNC FUNCTION Count(limit AS INTEGER) AS INTEGER OR Error
+FUNCTION Count(limit AS INTEGER) AS INTEGER OR Error
     PRINT "counting to", limit
     EPRINT "task warning: nothing to count past", limit
     RETURN limit
@@ -190,22 +190,22 @@ Basic Next keeps the rule of [chapter 7](07_alternatives_and_errors.md): failure
 Here are the outcomes you will meet most often, in one program: a task that succeeds, one that returns its own `Error`, one that divides by zero, one that stops, and one that is too slow for its timeout.
 
 ```basic
-ASYNC FUNCTION Parse(text AS STRING) AS INTEGER OR Error
+FUNCTION Parse(text AS STRING) AS INTEGER OR Error
     IF LEN(text) = 0 THEN
         RETURN NEW Error("Jobs", 1, "Jobs.Parse", "empty input", "the text has no characters")
     END IF
     RETURN LEN(text)
 END FUNCTION
 
-ASYNC FUNCTION LeftOver(sweets AS INTEGER, children AS INTEGER) AS INTEGER OR Error
+FUNCTION LeftOver(sweets AS INTEGER, children AS INTEGER) AS INTEGER OR Error
     RETURN sweets % children
 END FUNCTION
 
-ASYNC FUNCTION Halt() AS INTEGER OR Error
+FUNCTION Halt() AS INTEGER OR Error
     STOP 3
 END FUNCTION
 
-ASYNC FUNCTION Spin(limit AS INTEGER) AS INTEGER OR Error
+FUNCTION Spin(limit AS INTEGER) AS INTEGER OR Error
     LET total AS INTEGER = 0
     FOR n AS INTEGER = 1 TO limit
         total = (total + n) % 7
@@ -286,7 +286,7 @@ Here two tasks take turns with one mutex:
 ```basic
 IMPORT BNDispatch AS Dispatch
 
-ASYNC FUNCTION Report(name AS STRING, lock AS Dispatch.Mutex) AS VOID OR Error
+FUNCTION Report(name AS STRING, lock AS Dispatch.Mutex) AS VOID OR Error
     CONST LOCK_TIMEOUT_MS = 1000
     LET locked AS VOID OR Error = lock.Lock(LOCK_TIMEOUT_MS)
     IF locked IS Error THEN
@@ -355,7 +355,7 @@ The classes, their members, and the error codes are listed in [Appendix M](appen
 * **Concurrency** is about structure (tasks that overlap); **parallelism** is about execution (tasks running at the same instant).
 * Shared, changeable data leads to **race conditions**; locks prevent them but risk **deadlock**. The safest approach is to **share nothing**.
 * Basic Next has no threads. Concurrency comes from the `BNDispatch` module.
-* A **task** is a named `ASYNC FUNCTION` returning `T OR Error`. `queue.Async(Fn, args)` submits it to a queue (returning a **ticket**) and `ASYNC(Fn, args)` submits it to the built-in worker pool (returning a `Task`); `AWAIT(handle, ms)` waits for its result.
+* A **task** is an ordinary named `FUNCTION`, returning `T` or `T OR Error`, that you submit. `queue.Async(Fn, args)` submits it to a queue (returning a **ticket**) and `ASYNC(Fn, args)` submits it to the built-in worker pool (returning a `Task`); `AWAIT(handle, ms)` waits for its result, a `T OR Error`.
 * Tasks run on **their own copy** of the program's state. Only simple values cross the boundary, plus the `BNDispatch` synchronization objects, which are shared on purpose.
 * A task's output is held and passed on when it is collected.
 * When a task fails, `AWAIT` returns an `Error` in the `CORE.Task` domain: `TIMEOUT`, `TASK_FAILED` (the task's own error is kept), or `STOPPED`, among others. A `STOP` or a run-time diagnostic in a task ends only that task.
