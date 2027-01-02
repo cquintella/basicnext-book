@@ -38,7 +38,7 @@ No new keyword is needed, and every `FUNCTION` still closes cleanly with `END FU
 
 * Inside a `CLASS` that extends `HOST.NativeHandle`, empty-body instance methods, `STATIC` methods, and `CONSTRUCTOR`s are native. Ordinary methods *with* statements before `END FUNCTION` are also allowed in the same class, so a module can wrap low-level native operations in friendlier Basic Next helpers (to write a Basic Next no-op `VOID` method or constructor in a native module, write an explicit `RETURN`).
 * Inside a module whose binding descriptor names a native library, empty-body class methods, `STATIC` methods, `CONSTRUCTOR`s, and module-level functions are native.
-* An `ASYNC FUNCTION` or a `DESTRUCTOR` can never be native.
+* A `DESTRUCTOR` can never be native.
 * Outside a native module or `HOST.NativeHandle` class, forgetting `END FUNCTION` is an immediate syntax error (`E0100`), and an empty body on a non-`VOID` function is rejected for its missing `RETURN`.
 
 <!-- bn-check: expect-error -->

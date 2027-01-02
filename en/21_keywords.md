@@ -15,7 +15,7 @@ The forms use a small notation, the same kind you find in most language manuals:
 
 A form is the shape of the command, not a whole program.
 
-When the grammar places two reserved words together, they form one construct and get one entry here. `END FUNCTION` closes a function; you should not read it as the entry for `END` followed by the entry for `FUNCTION`. The same rule covers `END IF`, `END FOR`, `END WHILE`, `END REPEAT`, `END CLASS`, `END STRUCT`, `END INTERFACE`, `ELSE IF`, `FOR EACH`, `EXIT FOR`, `EXIT WHILE`, `EXIT REPEAT`, `CONTINUE FOR`, `CONTINUE WHILE`, `CONTINUE REPEAT`, `POINTER TO`, `ASYNC FUNCTION`, `FUNCTION CONSTRUCTOR`, `FUNCTION DESTRUCTOR`, `EXPORT IMPORT`, and `AS WEAK`. Each half stays reserved, so neither word can be a name.
+When the grammar places two reserved words together, they form one construct and get one entry here. `END FUNCTION` closes a function; you should not read it as the entry for `END` followed by the entry for `FUNCTION`. The same rule covers `END IF`, `END FOR`, `END WHILE`, `END REPEAT`, `END CLASS`, `END STRUCT`, `END INTERFACE`, `ELSE IF`, `FOR EACH`, `EXIT FOR`, `EXIT WHILE`, `EXIT REPEAT`, `CONTINUE FOR`, `CONTINUE WHILE`, `CONTINUE REPEAT`, `POINTER TO`, `FUNCTION CONSTRUCTOR`, `FUNCTION DESTRUCTOR`, `EXPORT IMPORT`, and `AS WEAK`. Each half stays reserved, so neither word can be a name.
 
 A keyword in a program is written in uppercase: `FOR`, `IF`, `WHILE`. Only that exact uppercase spelling is reserved. The same letters in any other case (`for`, `For`, `fOR`) form an ordinary identifier, and the standard library declares several such names itself (`New`, `Release`, `String`). An earlier rule that reserved every spelling under `RESERVED_IDENTIFIER` was never implemented and has been withdrawn.
 
@@ -679,17 +679,13 @@ These are the few built-in operations that need no `IMPORT`, because almost ever
 
 These words run work on a `BNDispatch` queue and collect its result. Concurrency is taught in [chapter 15](15_concurrency.md).
 
-### ASYNC FUNCTION
-
-`ASYNC FUNCTION` is one construct. `ASYNC FUNCTION Name(...) AS T OR Error` declares a task function. The result types are `VOID`, `INTEGER`, `FLOAT`, `STRING`, and `BOOLEAN`, each as `T OR Error`. The body closes with `END FUNCTION`. See [chapter 15](15_concurrency.md) and [Appendix M](appendix_m_bndispatch.md).
-
 ### ASYNC
 
-`ASYNC` also submits a task to the core runtime's built-in worker pool: `ASYNC(Name)` or `ASYNC(Name, arguments)` yields `Task OR Error`. The arguments are evaluated once, left to right. To submit to an explicitly typed `BNDispatch` queue, call `queue.Async(Name, arguments)`, which yields `Dispatch.Ticket OR Error`. The declaration form is `ASYNC FUNCTION`. `BNDispatch` is imported; it is not built in.
+`ASYNC` submits a task to the core runtime's built-in worker pool: `ASYNC(Name)` or `ASYNC(Name, arguments)` yields `Task OR Error`. The arguments are evaluated once, left to right. To submit to an explicitly typed `BNDispatch` queue, call `queue.Async(Name, arguments)`, which yields `Dispatch.Ticket OR Error`. The function is an ordinary `FUNCTION` that returns `VOID`, `INTEGER`, `FLOAT`, `STRING`, or `BOOLEAN`, alone or as `T OR Error`; `ASYNC` is never written in a declaration. See [chapter 15](15_concurrency.md) and [Appendix M](appendix_m_bndispatch.md). `BNDispatch` is imported; it is not built in.
 
 ### AWAIT
 
-`AWAIT(handle, timeoutMs)` waits on a core `Task` or `Dispatch.Ticket` and yields `T OR Error` when the handle comes from a function declared `AS T OR Error`. Add `AS T` (`AWAIT(handle, timeoutMs) AS T`) when using `AWAIT` inside a larger expression, or write `AWAIT(handle, timeoutMs)` as a standalone statement to wait for completion. The timeout is an integer from 1 through 60,000 milliseconds. A later `AWAIT` of the same handle replays the stored success until `Close`.
+`AWAIT(handle, timeoutMs)` waits on a core `Task` or `Dispatch.Ticket` and yields `T OR Error` when the handle comes from a function declared `AS T` or `AS T OR Error`. Add `AS T` (`AWAIT(handle, timeoutMs) AS T`) when using `AWAIT` inside a larger expression, or write `AWAIT(handle, timeoutMs)` as a standalone statement to wait for completion. The timeout is an integer from 1 through 60,000 milliseconds. A later `AWAIT` of the same handle replays the stored success until `Close`.
 
 ## Diagnostics
 
