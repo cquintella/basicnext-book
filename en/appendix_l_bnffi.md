@@ -29,7 +29,7 @@ C and Basic Next do not describe types the same way. A Basic Next `INTEGER` is a
 * Fixed-width signed integers: `C.Int8`, `C.Int16`, `C.Int32`, `C.Int64`
 * Fixed-width unsigned integers: `C.UInt8`, `C.UInt16`, `C.UInt32`, `C.UInt64`
 * Platform-dependent C integers: `C.Int`, `C.UInt`, `C.Long`, `C.ULong`, `C.SizeT`. Their size follows the platform, just as in C.
-* Floating-point numbers: `C.Float` (32-bit `float`), `C.Double` (64-bit `double`)
+* Floating-point numbers: `C.Float32` (32-bit `float`), `C.Double` (64-bit `double`)
 * Booleans and text: `C.Bool`, `C.String`
 * Return and handle types: `C.Void`, `C.Handle`, `C.HandleResult`. A handle is an opaque C pointer.
 * Contiguous arrays: `C.ByteArray`, `C.Int8Array`, `C.Int16Array`, `C.Int32Array`, `C.Int64Array`, `C.UInt16Array`, `C.UInt32Array`, `C.UInt64Array`, `C.FloatArray`, `C.DoubleArray`
