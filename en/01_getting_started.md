@@ -131,7 +131,7 @@ Code always lives inside a function. A statement written outside one, at the top
 
 Two conventions are visible in this first program, and they hold everywhere in the language.
 
-**Keywords are uppercase.** `FUNCTION`, `PRINT`, `END`, and the names of the built-in types (`INTEGER`, `FLOAT`, `BOOLEAN`, `STRING`, `VOID`) are written in capitals. Only the uppercase spelling is a keyword. `let` is an ordinary name, so a statement written in lowercase does not parse:
+**Keywords are uppercase.** `FUNCTION`, `PRINT`, `END`, and the names of the built-in types (`INTEGER`, `FLOAT`, `BOOLEAN`, `STRING`, `VOID`) are written in capitals. Only the uppercase spelling is a keyword. `let` is not one, so a statement written in lowercase does not parse:
 
 ```text
 error[E0101]: Syntax error: unexpected token after expression.

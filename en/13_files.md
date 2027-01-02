@@ -169,14 +169,14 @@ FUNCTION Start() AS INTEGER
         RETURN 1
     END IF
 
-    LET input AS FS.File OR Error = FS.Open(path, FS.READ)
-    IF input IS Error THEN
-        PRINT "open failed:", input.Message
+    LET source AS FS.File OR Error = FS.Open(path, FS.READ)
+    IF source IS Error THEN
+        PRINT "open failed:", source.Message
         RETURN 1
     END IF
     LET buffer AS POINTER TO BYTE[] = NEW BYTE[16]
-    LET count AS INTEGER OR EOF OR Error = input.ReadBytes(buffer)
-    input.Close()
+    LET count AS INTEGER OR EOF OR Error = source.ReadBytes(buffer)
+    source.Close()
     IF count IS INTEGER THEN
         PRINT "read", count, "bytes:", buffer[0], buffer[1], buffer[2], buffer[3]
     END IF

@@ -17,10 +17,10 @@ A form is the shape of the command, not a whole program.
 
 When the grammar places two reserved words together, they form one construct and get one entry here. `END FUNCTION` closes a function; you should not read it as the entry for `END` followed by the entry for `FUNCTION`. The same rule covers `END IF`, `END FOR`, `END WHILE`, `END REPEAT`, `END CLASS`, `END STRUCT`, `END INTERFACE`, `ELSE IF`, `FOR EACH`, `EXIT FOR`, `EXIT WHILE`, `EXIT REPEAT`, `CONTINUE FOR`, `CONTINUE WHILE`, `CONTINUE REPEAT`, `POINTER TO`, `FUNCTION CONSTRUCTOR`, `FUNCTION DESTRUCTOR`, `EXPORT IMPORT`, and `AS WEAK`. Each half stays reserved, so neither word can be a name.
 
-A keyword in a program is written in uppercase: `FOR`, `IF`, `WHILE`. Only that exact uppercase spelling is reserved. The same letters in any other case (`for`, `For`, `fOR`) form an ordinary identifier, and the standard library declares several such names itself (`New`, `Release`, `String`). An earlier rule that reserved every spelling under `RESERVED_IDENTIFIER` was never implemented and has been withdrawn.
+A keyword in a program is written in uppercase: `FOR`, `IF`, `WHILE`. Only that spelling is the keyword. No declaration takes one of these words as its name, in uppercase or in lowercase (`for`): the program is refused with `DUPLICATE_NAME`. A spelling that mixes the two cases, such as `For`, is an ordinary identifier.
 
-> **Design note: why uppercase keywords, and why reserve only that spelling?**
-> Uppercase keywords are part of BASIC's heritage, but they also do a job. When you scan a page, the structure (`IF`, `FOR`, `END IF`) stands out from your own names without any syntax colouring. Reserving only the uppercase spelling keeps the rule simple, one spelling and one meaning, and leaves natural names such as `String` or `New` free for libraries. The convention does the rest: since your own names are written in camelCase or PascalCase, they never look like part of the grammar.
+> **Design note: why uppercase keywords, and why is the lowercase spelling taken too?**
+> Uppercase keywords are part of BASIC's heritage, but they also do a job. When you scan a page, the structure (`IF`, `FOR`, `END IF`) stands out from your own names without any syntax colouring. A variable called `for` or `let` would undo that work, because the same word would be grammar on one line and data on the next. So the lowercase spelling cannot be a name either. Names such as `String` or `New` stay free for libraries, since a capital first letter already marks them as names.
 
 Writing the uppercase keyword where a name belongs is a syntax error. `bni check` reports it before any other analysis:
 

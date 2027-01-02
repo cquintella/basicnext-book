@@ -42,7 +42,7 @@ When you submit a function to a queue, you get back a *ticket*: a receipt for wo
 | `queue.Close(timeoutMs)` | `VOID OR Error` | cancels pending tickets, then waits for running ones; running work is not killed. After a `TIMEOUT` the queue stays closed, and you can call `Close` again to keep waiting |
 | `ticket.Wait(timeoutMs)`, `AWAIT(ticket, timeoutMs)` | `VOID OR Error` / `T OR Error` | the worker's result, or the failure below |
 | `ticket.Cancel()` | `BOOLEAN OR Error` | `TRUE` when the ticket was pending and is now cancelled; `FALSE` when it already ran |
-| `ticket.Error()` | `Error OR NA` | the `Error` the worker returned, unchanged; `NA` otherwise, also when a run-time diagnostic ended the worker |
+| `ticket.Err()` | `Error OR NA` | the `Error` the worker returned, unchanged; `NA` otherwise, also when a run-time diagnostic ended the worker |
 | `ticket.Status()` | `INTEGER` | 0 pending, 1 running, 2 completed, 3 failed, 4 cancelled |
 | `ticket.IsDone()` | `BOOLEAN` | completed, failed, or cancelled |
 | `ticket.Close()` | `VOID` | releases the ticket and leaves its task as it is; `Wait`, `Cancel`, and `AWAIT` on it are then `CLOSED`, while `Status`, `IsDone`, and `Error` still answer |
@@ -105,7 +105,7 @@ When `AWAIT` itself fails, the error has `Domain` `CORE.Task`, with one of the c
 | `CLOSED` | 3 | Submitting to a closed queue; waiting on, cancelling, or awaiting a closed ticket |
 | `SATURATED` | 4 | The queue already holds 1024 pending tickets |
 | `CANCELLED` | 5 | Waiting on a ticket that was cancelled |
-| `TASK_FAILED` | 6 | The worker returned an `Error`; `Cause` carries its code and message, and `ticket.Error()` returns it unchanged. Also a worker that a run-time diagnostic ended, such as a division by zero; `Cause` carries the diagnostic |
+| `TASK_FAILED` | 6 | The worker returned an `Error`; `Cause` carries its code and message, and `ticket.Err()` returns it unchanged. Also a worker that a run-time diagnostic ended, such as a division by zero; `Cause` carries the diagnostic |
 | `INVALID_STATE` | 7 | `Group.Leave` at 0, `Semaphore.Release` with every permit available, `Mutex.Unlock` by a task that does not hold it, a queue joined or closed from its own worker |
 | `UNAVAILABLE` | 8 | The system cannot provide the operation: no processor count for `Queue.Auto()`, a queue past the 256 threads or refused a thread by the system, no memory to copy a result |
 | `STOPPED` | 9 | `AWAIT` of a task that ran `STOP`; `Message` names the stop code |

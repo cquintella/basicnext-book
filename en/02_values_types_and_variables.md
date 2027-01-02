@@ -106,14 +106,19 @@ Names deserve some thought, because nothing else in the program can recover mean
 
 Variable and constant names are *identifiers*. An identifier begins with an ASCII letter or an underscore (`_`), followed by any mix of ASCII letters, digits, and underscores. Identifiers are case-sensitive: `totalScore` and `TotalScore` are two different bindings.
 
-Only the exact uppercase spelling of a reserved word is reserved, and a keyword cannot stand where a name belongs. Any other spelling is an ordinary identifier, so both of these are valid:
+A name cannot be a word that the language already uses. That covers the reserved words, in uppercase and in lowercase, and the functions and types that Basic Next declares itself, such as `STR`, `Error` and `Date`. Each of these declarations is refused:
 
 ```basic
-LET for AS INTEGER = 0       // valid: only FOR is reserved
-LET string AS STRING = "ok"  // valid: only STRING is reserved
+LET for AS INTEGER = 0       // refused: FOR is a reserved word
+LET string AS STRING = "ok"  // refused: STRING is a reserved word
+LET Date AS INTEGER = 1      // refused: Date is a name of the language
 ```
 
-An earlier version of the specification reserved every case variation (`for`, `For`, `fOR`) under the diagnostic `RESERVED_IDENTIFIER`. That rule was never implemented and has been withdrawn, because it would have outlawed perfectly good names that the standard library itself uses, such as `New`, `Release`, and `String`. Still, valid is not the same as wise. A variable called `for` makes the reader look twice at every use, so prefer a name that says what the value means.
+```text
+error[DUPLICATE_NAME]: Duplicate declaration: Declaration 'for' duplicates an existing name.
+```
+
+The rule holds wherever a program gives a name: variables, constants, parameters, functions, classes and their members. It exists for the reader. A variable called `for` would make you look twice at every use, and a function called `STR` would leave you wondering which `STR` a call means. A spelling that mixes the two cases is free, unless the language declares it, and the standard library uses several of them, such as `New`, `Release` and `String`.
 
 ## Constants
 

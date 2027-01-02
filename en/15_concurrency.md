@@ -269,11 +269,11 @@ Four points deserve attention.
 
 **A timeout does not cancel the task.** `AWAIT(slow, 10)` gives up waiting after 10 milliseconds, but the task keeps running in the background, because killing work in the middle could leave things half done. If you no longer need its result, cancel it with `ticket.Cancel()` (which works only if it has not started) or close its queue, which cancels everything still pending. Since a ticket keeps its result until it is closed, you can also simply `AWAIT` it again later with a longer timeout.
 
-**The original error is not lost.** When a task returns an `Error`, `AWAIT` wraps it as `TASK_FAILED`, so you can always tell "the task failed" from "the waiting failed". The task's own error is kept in the `Cause`, and with a `Dispatch.Ticket`, `ticket.Error()` returns it unchanged, with its own `Domain` and `Code`.
+**The original error is not lost.** When a task returns an `Error`, `AWAIT` wraps it as `TASK_FAILED`, so you can always tell "the task failed" from "the waiting failed". The task's own error is kept in the `Cause`, and with a `Dispatch.Ticket`, `ticket.Err()` returns it unchanged, with its own `Domain` and `Code`.
 
 > **Design note: why wrap the task's error at all?**
 >
-> Imagine a task that reads a file and fails with `FS.NOT_FOUND`. If `AWAIT` passed that error through unchanged, the code that waits could not tell whether the *file* was missing or whether something went wrong with the *waiting*. Both answers matter, and they lead to different actions: retry the task, or give up on it. Giving `AWAIT`'s own failures a domain of their own (`CORE.Task`) keeps the two layers apart, while `Cause` and `ticket.Error()` keep the inner story available to anyone who needs it.
+> Imagine a task that reads a file and fails with `FS.NOT_FOUND`. If `AWAIT` passed that error through unchanged, the code that waits could not tell whether the *file* was missing or whether something went wrong with the *waiting*. Both answers matter, and they lead to different actions: retry the task, or give up on it. Giving `AWAIT`'s own failures a domain of their own (`CORE.Task`) keeps the two layers apart, while `Cause` and `ticket.Err()` keep the inner story available to anyone who needs it.
 
 A common pattern follows from all this. When a program starts several tasks and needs all of their results, it should await every ticket, collect the errors, and only then decide. Awaiting the first one, failing, and returning at once would leave the other tickets unclosed and their work still running with nobody waiting for it. Close what you open, even on the error path.
 

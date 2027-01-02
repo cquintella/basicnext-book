@@ -98,12 +98,12 @@ FUNCTION Start() AS INTEGER
     Describe("example.com")
 
     LET lan AS Net.CIDR OR Error = Net.CIDR.Parse("192.168.10.0/24")
-    LET host AS Net.Address OR Error = Net.Address.Parse("192.168.10.7")
-    IF lan IS Error OR host IS Error THEN
+    LET server AS Net.Address OR Error = Net.Address.Parse("192.168.10.7")
+    IF lan IS Error OR server IS Error THEN
         PRINT "parse failed"
         RETURN 1
     END IF
-    PRINT "prefix:", lan.PrefixLength(), "contains 192.168.10.7:", lan.Contains(host)
+    PRINT "prefix:", lan.PrefixLength(), "contains 192.168.10.7:", lan.Contains(server)
 
     LET found AS Net.Addresses OR Error = Net.Resolve("localhost", 2000)
     IF found IS Error THEN
